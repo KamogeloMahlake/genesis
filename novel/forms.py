@@ -1,3 +1,5 @@
+from os import supports_bytes_environ
+
 from django import forms
 from .models import Genre, User
 from django.contrib.auth.forms import UserChangeForm
@@ -40,10 +42,24 @@ class NewNovelForm(forms.Form):
         widget=forms.Textarea(attrs={"class": "form-control"}),
     )
 
-    genres = forms.MultipleChoiceField(
-        choices=[genre.serialize() for genre in Genre.objects.all()],
-        widget=forms.CheckboxSelectMultiple,
-    )
+    genre = forms.ModelMultipleChoiceField(
+            queryset=Genre.objects.all(),
+            widget=forms.CheckboxSelectMultiple,
+            )
+    def __init__(self, *args, novel=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.novel = novel
+
+    def clean_title(self):
+        from .models import Novel
+
+        title = self.cleaned_data["title"].strip()
+        taken = Novel.objects.filter(title_iexact=title)
+        if self.novel is not None:
+            taken = taken.exclude(pk=self.novel.pk)
+        if taken.exists():
+            raise forms.ValidationError("A novel with this title already exists")
+        return title
 
 
 class NewChapterForm(forms.Form):
@@ -54,6 +70,7 @@ class NewChapterForm(forms.Form):
                 "class": "form-control",
             }
         ),
+        min_value=0,
     )
     title = forms.CharField(
         label="Title (Required)",

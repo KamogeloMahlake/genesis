@@ -1,9 +1,7 @@
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.urls import reverse
-from django.utils import timezone
-
+from django.db.models import Avg, Max, Q, Sum
 
 class User(AbstractUser):
     user_image = models.ImageField(upload_to="user-images/", null=True, blank=True)
@@ -32,13 +30,8 @@ class User(AbstractUser):
             "birthday": self.date_of_birth if self.date_of_birth else "--",
             "location": self.location if self.location else "--",
             "about": self.about,
-            "novel_comments": sum(
-                novel.novel_comments.count() for novel in self.user_created_novels.all()
-            ),
-            "total_views": sum(
-                sum(chapter.views for chapter in novel.chapters.all())
-                for novel in self.user_created_novels.all()
-            ),
+            "novel_comments": Comment.objects.filter(novel__user=self).count(),
+            "total_views": Chapter.objects.filter(novel__user=self).aggregate(total=Sum("views"))["total"] or 0,
             "last_login": self.last_login,
             "is_user": user == self,
         }
@@ -78,31 +71,22 @@ class Novel(models.Model):
                 self.novel_image.url if self.novel_image else "/media/placeholder.png"
             ),
             "comments": self.novel_comments.count(),
-            "total_comments": self.novel_comments.count()
-            + sum(chapter.chapter_comments.count() for chapter in self.chapters.all()),
+            "total_comments": Comment.objects.filter(Q(novel=self) | Q(chapter__novel=self)).count(),
             "views": self.views,
-            "latest_chapter": (
-                self.chapters.order_by("-num").first().num
-                if self.chapters.exists()
-                else None
-            ),
+            "latest_chapter": self.chapers.aggregate(latest=Max("num"))["latest"],
             "tags": [tag.name for tag in self.tags.all()],
             "genres": [genre.name for genre in self.genres.all()],
-            "average_rating": (
-                round(
-                    sum(rating.average_rating for rating in self.novel_ratings.all())
-                    / self.novel_ratings.count(),
-                    1,
-                )
-                if self.novel_ratings.exists()
-                else None
-            ),
+            "average_rating": self._average_rating(),
             "status": self.status,
             "num": self.chapters.count(),
             "date": self.date,
             "author": self.user.username if self.user else "Unknown",
             "is_author": self.user == user,
         }
+
+    def _average_rating(self):
+        average = self.novel_ratings,aggregate(average=Avg("average_rating"))["average"]
+        return round(average, 1)
 
     def display_chapters(self):
         return self.chapters.count()
@@ -144,17 +128,9 @@ class Chapter(models.Model):
         }
 
     def view(self):
-        try:
-            previous = Chapter.objects.filter(num=self.num - 1, novel=self.novel)[0].id
-
-        except IndexError:
-            previous = None
-
-        try:
-            next = Chapter.objects.filter(num=self.num + 1, novel=self.novel)[0].id
-
-        except IndexError:
-            next = None
+        siblings: Chapter = Chapter.objects.filter(novel_id=self.novel_id)
+        previous = (siblings.filter(num__lt=self.num).order_by("-num").values_list("id", flat=True).first())
+        next = (siblings.filter(num__gt=self.num).order_by("num").values_list("id", flat=True).first())
 
         return {
             "id": self.id,
@@ -166,8 +142,7 @@ class Chapter(models.Model):
             "views": self.views,
             "previous": previous,
             "next": next,
-            "comments": self.chapter_comments.count(),
-        }
+            }
 
 
 class Comment(models.Model):
@@ -274,3 +249,6 @@ class Bookmark(models.Model):
     )
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, null=True, blank=True)
     chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user} - {self.novel or self.chapter}"

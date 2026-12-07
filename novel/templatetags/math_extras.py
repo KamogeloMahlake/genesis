@@ -1,14 +1,11 @@
 
 from django import template
 
+from novel.helpers import average_stars
 
 register = template.Library()
 
 @register.filter
-def ratings_calculate(novel):
-    if novel.novel_ratings.count() > 0:
-        return fmean(
-            [rating.average_rating for rating in novel.novel_ratings.all()]
-        )
-    return 0
+def star(value):
+    return average_stars(value)
     
