@@ -1,255 +1,148 @@
 import json
-from django.contrib.auth import PermissionDenied, authenticate, login, logout
+from os.path import exists
+
+from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import EmptyPage, Paginator
-from django.db import IntegrityError
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
-from django.shortcuts import render, get_object_or_404
-from django.urls import reverse
-from django.views.decorators.cache import cache_page
-from django.views.decorators.csrf import csrf_exempt
-from novel.models import Bookmark, Comment, User, Novel, Chapter, Rating
-from novel.forms import NewNovelForm, NewChapterForm, EditProfileForm
-from novel.helpers import text_to_html, html_to_text
-from statistics import fmean
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.cache import cache
+from django.core.paginator import EmptyPage, Paginator
+from django.db import transaction
+from django.db.models import Avg, Count, F
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404, render 
+from django.urls import reverse
+from django.utils.html import escape 
+from django.utils.http import content_disposition_header, url_has_allowed_host_and_scheme 
+from django.views.decorators.http import require_POST
 
-
-
-@login_required
-def delete_comment(request, id):
-    comment = get_object_or_404(Comment, pk=id)
-    if comment.user != request.user:
-        return HttpResponseRedirect(reverse("index"))
-    comment.delete()
-
-    return HttpResponseRedirect(
-        reverse("profile", kwargs={"username": request.user.username})
-    )
-
-
-@csrf_exempt
-def rating(request, id):
-    novel = get_object_or_404(Novel, pk=id)
-
-    if request.method == "POST" and request.user.is_authenticated:
-        if any(i.user == request.user for i in novel.novel_ratings.all()):
-            return JsonResponse({"error": "Already made a rating"}, status=403)
-
-        data = json.loads(request.body)
-
-        story = int(data.get("story", False))
-        characters = int(data.get("characters", False))
-        world = int(data.get("world", False))
-        writing = int(data.get("writing", False))
-
-        if all([story, characters, world, writing]):
-            try:
-                rating = Rating(
-                    novel=novel,
-                    user=request.user,
-                    story=story,
-                    characters=characters,
-                    world=world,
-                    writing=writing,
-                    average_rating=fmean([story, characters, world, writing]),
-                )
-                rating.save()
-            except Exception:
-                return JsonResponse(
-                    {"error": "One of the fields is incorrect"}, status=403
-                )
-            return JsonResponse(
-                {
-                    "story": fmean(
-                        [rating.story for rating in novel.novel_ratings.all()]
-                    ),
-                    "characters": fmean(
-                        [rating.characters for rating in novel.novel_ratings.all()]
-                    ),
-                    "world": fmean(
-                        [rating.world for rating in novel.novel_ratings.all()]
-                    ),
-                    "writing": fmean(
-                        [rating.writing for rating in novel.novel_ratings.all()]
-                    ),
-                    "average": fmean(
-                        [rating.average_rating for rating in novel.novel_ratings.all()]
-                    ),
-                    "madeRating": True,
-                    "count": novel.novel_ratings.count(),
-                }
-            )
-
-        else:
-            return JsonResponse({"error": "Invalid Form"}, status=403)
-
-    if len(novel.novel_ratings.all()) > 0:
-        return JsonResponse(
-            {
-                "story": fmean(
-                    [
-                        rating.story if rating else 0
-                        for rating in novel.novel_ratings.all()
-                    ]
-                ),
-                "characters": fmean(
-                    [
-                        rating.characters if rating else 0
-                        for rating in novel.novel_ratings.all()
-                    ]
-                ),
-                "world": fmean(
-                    [
-                        rating.world if rating else 0
-                        for rating in novel.novel_ratings.all()
-                    ]
-                ),
-                "writing": fmean(
-                    [
-                        rating.writing if rating else 0
-                        for rating in novel.novel_ratings.all()
-                    ]
-                ),
-                "average": fmean(
-                    [
-                        rating.average_rating if rating else 0
-                        for rating in novel.novel_ratings.all()
-                    ]
-                ),
-                "madeRating": any(
-                    i.user == request.user for i in novel.novel_ratings.all()
-                )
-                or not request.user.is_authenticated,
-                "count": novel.novel_ratings.count(),
-            }
+from novel.forms import EditProfileForm, NewChapterForm, NewNovelForm
+from novel.helpers import (
+        clean_comment,
+        html_to_text,
+        parse_rating,
+        safe_filename,
+        text_to_html
         )
-    return JsonResponse(
-        {
-            "story": 5,
-            "characters": 5,
-            "world": 5,
-            "writing": 5,
-            "average": 5,
-            "madeRating": False,
-            "count": 0,
-        }
-    )
+from novel.models import Bookmark, Chapter, Comment, Novel, Rating, User
 
+NOVEL_ORDERINGS = {"title", "-title", "id", "-id", "views", "-views", "date", "-date"}
 
-def follow(request, username):
-    user = get_object_or_404(User, username=username)
-    if user == request.user:
-        return JsonResponse({"error": "You can't follow yourself"}, status=403)
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "You must login to follow"}, status=403)
-
-    if request.user in user.followers.all():
-        user.followers.remove(request.user)
-    else:
-        user.followers.add(request.user)
-
-    return JsonResponse(
-        {
-            "follow": request.user in user.followers.all(),
-            "followersCount": user.followers.count(),
-            "followingCount": user.following.count(),
-        }
-    )
-
-
-def profile(request, username):
+def _json_body(request):
     try:
-        user = get_object_or_404(User, username=username)
-        novels = Novel.objects.filter(user=user).order_by("-id")
-        return render(
-            request,
-            "novel/profile.html",
-            {
-                "profile_user": user.serialize(request.user),
-                "novels": [novel.serialize(request.user) for novel in novels],
-                "is_own_profile": request.user == user,
-            },
-        )
-    except User.DoesNotExist:
-        return HttpResponseRedirect(reverse("index"))
+        data = json.loads(request.body or b"null")
+    except ValueError:
+        return None
+
+    return data if isinstance(data, dict) else None
 
 
+def _login_required_json():
+    return JsonResponse({"error": "You must log in first"}, status=401)
+
+
+# ------------------------------------------------------------------------------------------------------- ratings
+
+def _rating_summary(novel: Novel, user: User):
+    totals = novel.novel_ratings.aggregate(
+            story=Avg("story"),
+            characters=Avg("characters"),
+            world=Avg("world"),
+            writing=Avg("writing"),
+            average=Avg("average_rating"),
+            count=Count("id"),
+            )
+    count = totals.pop("count")
+    summary = {key: round(value, 1) if value else 0 for key, value in totals.items()}
+    summary["count"] = count
+    summary["madeRating"] = (not user.is_authenticated) or novel.novel_ratings.filter(user=user).exists()
+    return summary
+
+def rating(request, id):
+    novel: Novel = get_object_or_404(Novel, pk=id)
+
+    if request.method == "POST":
+        if not request.user.is_authenticated:
+            return _login_required_json()
+        if novel.novel_ratings.filter(user=request.user).exists():
+            return JsonResponse({"error": "Already made a rating"}, status=403)
+        try:
+            scores, average = parse_rating(_json_body(request))
+        except ValueError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        Rating.objects.create(
+                novel=novel, user=request.user, average_rating=average, **scores
+                )
+    return JsonResponse(_rating_summary(novel, request.user))
+
+# ---------------------------------------------------------------------------------------------- users
+def profile(request, username):
+    user = get_object_or_404(User, username=username)
+    novels = Novel.objects.filter(user=user).order_by("-id")
+    return render(
+        request,
+        "novel/profile.html",
+        {
+            "profile_user": user.serialize(request.user),
+            "novels": [novel.serialize(request.user) for novel in novels],
+            "is_own_profile": request.user == user,
+        },
+    )
+    
+@login_required
 def edit_profile(request):
-    if not request.user.is_authenticated:
-        return HttpResponseRedirect(reverse("login"))
-
-    user = request.user
+    user = get_object_or_404(User, pk=request.user.pk)
 
     if request.method == "POST":
         form = EditProfileForm(request.POST, request.FILES, instance=user)
         if form.is_valid():
-            try:
-                form.save()
-
-                return HttpResponseRedirect(
+            form.save()
+            return HttpResponseRedirect(
                     reverse("profile", kwargs={"username": user.username})
-                )
-            except IntegrityError:
-                return render(
-                    request,
-                    "novel/edit_profile.html",
-                    {"message": "Username already taken", "user": request.user},
-                )
-        else:
-            return render(
+                    )
+        return render(
                 request,
                 "novel/edit_profile.html",
-                {
-                    "form": EditProfileForm(
-                        initial={
-                            "username": user.username,
-                            "email": user.email,
-                            "gender": user.gender,
-                            "location": user.location,
-                            "date_of_birth": user.date_of_birth,
-                            "about": user.about,
-                            "user_image": user.user_image,
-                        }
-                    ),
-                    "errors": form.errors,
-                },
-            )
-    else:
-        return render(
-            request,
-            "novel/edit_profile.html",
-            {
-                "form": EditProfileForm(
-                    initial={
-                        "username": user.username,
-                        "email": user.email,
-                        "gender": user.gender,
-                        "location": user.location,
-                        "date_of_birth": user.date_of_birth,
-                        "about": user.about,
-                        "user_image": user.user_image,
-                    }
+                {"form": form, "errors": form.errors}
                 )
-            },
-        )
+    return render(request, "novel/edit_profile.html", {"form": EditProfileForm(instance=user)})
 
-
-@login_required
+@login_required()
 def bookmarks(request):
-    novels = cache.get(f"bookmarks_{request.user.id}")
+    novels = Bookmark.objects.filter(user=request.user, chapter=None).select_related("novel")
 
-    if not novels:
-        print("here")
-        bookmarks = Bookmark.objects.filter(user=request.user, chapter=None)
-        novels = [bookmark.novel for bookmark in bookmarks]
-
-        cache.set(f"bookmarks_{request.user.id}", novels)
     return render(
         request,
         "novel/bookmarks.html",
-        {"novels": [novel.serialize(request.user) for novel in novels]},
+        {"novels": [b.novel.serialize(request.user) for b in novels if b.novel]},
     )
+
+
+@require_POST
+def bookmark(request, id):
+    """Toggle a novel in the reader's bookmarks"""
+    if not request.user.is_authenticated:
+        return _login_required_json()
+    novel = get_object_or_404(Novel, pk=id)
+    existing = Bookmark.objects.filter(user=request.user, novel=novel, chapter=None)
+    
+    if existing.exists():
+        existing.delete()
+        return JsonResponse({"message": "Removed"})
+    Bookmark.objects.create(user=request.user, novel=novel)
+    return JsonResponse({"message": "Added"})
+
+@require_POST
+def last_read(request, novel_id, chapter_id):
+    """Remember the chapter a reader reached, one per novel."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"message": "Failure"})
+    chapter = get_object_or_404(Chapter, pk=chapter_id, novel_id=novel_id)
+
+    with transaction.atomic():
+        Bookmark.objects.filter(user=request.user, novel_id=novel_id, chapter__isnull=False).delete()
+        Bookmark.objects.create(user=request.user, novel_id=novel_id, chapter=chapter)
+    return JsonResponse({"message": "Success"})
 
 
 @csrf_exempt
@@ -611,21 +504,16 @@ def edit_comments(request, id):
     except Comment.DoesNotExist:
         return JsonResponse({"error": "Post not found"}, status=404)
 
-
-def bookmark(request, id):
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "User must login"}, status=400)
-    try:
-        novel = Bookmark.objects.get(novel=id, user=request.user, chapter=None).novel
-        novel.delete()
-
-        cache.delete(f"bookmarks_{request.user.id}")
-        return JsonResponse({"message": "Removed"}, status=200)
-    except Bookmark.DoesNotExist:
-        bookmark = Bookmark(user=request.user, novel=get_object_or_404(Novel, pk=id))
-
-        bookmark.save()
-        return JsonResponse({"message": "Added"}, status=200)
+@require_POST
+@login_required
+def delete_comment(request, id):
+    comment = get_object_or_404(Comment, pk=id)
+    if comment.user != request.user:
+        raise PermissionDenied
+    comment.delete()
+    return HttpResponseRedirect(
+        reverse("profile", kwargs={"username": request.user.username})
+    )
 
 
 def index(request):
@@ -848,24 +736,6 @@ def novel(request, id):
             "rating": rating if len(novel.novel_ratings.all()) > 0 else {},
         },
     )
-
-
-def last_read(request, novel_id, chapter_id):
-    if request.user.is_authenticated:
-        try:
-            bookmarks = Bookmark.objects.filter(
-                user=request.user, novel_id=novel_id, chapter__isnull=False
-            )
-            for b in bookmarks:
-                b.delete()
-        except Exception:
-            pass
-        Bookmark.objects.update_or_create(
-            user=request.user, novel_id=novel_id, chapter_id=chapter_id
-        )
-        return JsonResponse({"message": "Success"}, status=200)
-    else:
-        return JsonResponse({"message": "Failure"}, status=200)
 
 
 def chapter(request, id):

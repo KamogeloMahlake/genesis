@@ -20,7 +20,7 @@ class NovelAdmin(admin.ModelAdmin):
         "fanfic_id",
         "ao3_id",
     )
-    search_fields = ("title")
+    search_fields = ("title",)
 
 
 class ChapterAdmin(admin.ModelAdmin):
@@ -30,8 +30,8 @@ class ChapterAdmin(admin.ModelAdmin):
         "display_novel",
         "num",
     )
-    list_select_related = ("novel")
-    search_fields = ("title")
+    list_select_related = ("novel",)
+    search_fields = ("title", )
 
 class BookmarkAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "novel", "chapter")
