@@ -24,9 +24,10 @@
         </a>
       </td>
       <td>
-        <a href="{% url 'delete' view='novel' id=novel.id %}" class="btn btn-danger">
-          Delete Novel
-        </a>
+          <form method="post" action="{% url 'delete' view='novel' id=novel.id %}" onsubmit="return confirm('Delete this novel and all its chapters?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete Novel</button>
+        </form>
       </td>
     </tr>
   
@@ -54,7 +55,7 @@
         Chapter List
     </a>
     
-    <a class="list-group-item" id="change">
+    <a class="list-group-item" id="change" role="button" tabindex="0" style="cursor: pointer">
     {% if bookmark %}
         Remove Bookmark
     {% else %}
@@ -112,7 +113,7 @@
 </div>
 
 <div id="details" class="tabcontent">
-    <div>{{novel.description | safe}}</div>
+    <div class="desc-text">{{novel.description | safe}}</div>
     <button id="show" class="btn ">Show more</button>
 </div>
 
@@ -136,7 +137,7 @@
   const bookmark = document.getElementById('change');
   
   bookmark.addEventListener('click', async() => {
-    let response = await fetch("/bookmark/{{novel.id}}");
+    let response = await csrfFetch("/bookmark/{{novel.id}}", { method: "POST"});
     let data = await response.json();
 
     if (data.message === 'Removed') {
@@ -150,6 +151,7 @@
 
   document.getElementById('show').addEventListener('click', () => {
     const desc = document.querySelector('.desc-text');
+    if (!desc) return;
     desc.style.webkitLineClamp = desc.style.webkitLineClamp === '9' ? 'none' : '9';
     desc.style.lineClamp = desc.style.lineClamp === '9' ? 'none' : '9';
     document.getElementById('show').innerText = desc.style.webkitLineClamp === '9' ? 'Show more' : 'Show less';

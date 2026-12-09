@@ -308,9 +308,7 @@ def search(request, page_nr=0):
     found = Novel.objects.filter(title__icontains=query) if query else Novel.objects.none()
 
     if page_nr == 0:
-        return JsonResponse(
-                [{"id": n.id, "title": n.title for n in found[:10]}], safe=False
-                )
+        return JsonResponse([{"id": n.id, "title": n.title} for n in found[:10]], safe=False)
 
     paginator = Paginator(found, 10)
     try:
@@ -591,7 +589,7 @@ def chapter(request, id):
 
 # --------------------------------------------------------------------------------------- authentication
 def _safe_next(request, value):
-    allowed = url_has_allowed_host_and_scheme(value, allowed_hosts={request.get_host()}. require_https=request.is_secure())
+    allowed = url_has_allowed_host_and_scheme(value, allowed_hosts={request.get_host()}, require_https=request.is_secure())
     return value if value and allowed else reverse("index")
 
 

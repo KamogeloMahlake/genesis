@@ -76,24 +76,20 @@ function FormRating({id, set, state}) {
     };
     const submit = e => {
         e.preventDefault();
-        fetch(`/rating/${id}`, {
+        csrfFetch(`/rating/${id}`, {
             method: 'POST', 
             body: JSON.stringify({
-                story: s.story,
-                characters: s.characters,
-                world: s.world,
-                writing: s.writing
+                story: Number(s.story),
+                characters: Number(s.characters),
+                world: Number(s.world),
+                writing: Number(s.writing)
             })
         })
-        .then( r => r.json())
-        .then(d => {
-            set({
-                ...state,
-                ratings: d
-            })
-        })
-        .catch(e => console.log(e))
-            
+        .then(r => r.json().then(d => 
+          if (!r.ok) throw new Error(d.error || 'Could not save your rating');
+          set({...state, ratings: d});
+    }))
+        .catch(err => alert(err.message))
 }
     const click = e => {
         setS({
@@ -103,27 +99,27 @@ function FormRating({id, set, state}) {
     }
     return (
         <div>
-            <button onClick={click} data-bs-toggle="collapse" href="#form" role="button" aria-expanded="true" aria-controls="form" class="btn" id="rate">{ s.open ? "Close Form" : "Rate Novel"}</button>
-            <form onSubmit={submit} id="form" class="card-body collapse" >               
+            <button onClick={click} data-bs-toggle="collapse" href="#form" role="button" aria-expanded="true" aria-controls="form" className="btn" id="rate">{ s.open ? "Close Form" : "Rate Novel"}</button>
+            <form onSubmit={submit} id="form" className="card-body collapse" >               
                 <div>
-                    <label for="id_story">Story Rating(Out of Ten) (Required):</label>
-                    <input type="number" name="story" class="form-control" min="1" max="10" required={true} id="id_story" value={s.story} onChange={story}/>
+                    <label htmlFor="id_story">Story Rating(Out of Ten) (Required):</label>
+                    <input type="number" name="story" className="form-control" min="1" max="10" required={true} id="id_story" value={s.story} onChange={story}/>
                 </div>
 
                 <div>
-                    <label for="id_world">World Rating(Out of Ten) (Required):</label>
-                    <input type="number" name="world" class="form-control" min="1" max="10" required={true} id="id_world" value={s.world} onChange={world}/>
+                    <label htmlFor="id_world">World Rating(Out of Ten) (Required):</label>
+                    <input type="number" name="world" className="form-control" min="1" max="10" required={true} id="id_world" value={s.world} onChange={world}/>
                 </div>
 
                 <div>
-                    <label for="id_writing">Writing Rating(Out of Ten) (Required):</label>
-                    <input type="number" name="writing" class="form-control" min="1" max="10" required={true} id="id_writing" value={s.writing} onChange={writing}/>
+                    <label htmlFor="id_writing">Writing Rating(Out of Ten) (Required):</label>
+                    <input type="number" name="writing" className="form-control" min="1" max="10" required={true} id="id_writing" value={s.writing} onChange={writing}/>
                 </div>
                 < div>
-                    <label for="id_characters">Characters Rating(Out of Ten) (Required):</label>
-                    <input type="number" name="characters" class="form-control" min="1" max="10" required={true} id="id_characters" value={s.characters} onChange={characters}/>
+                    <label htmlFor="id_characters">Characters Rating(Out of Ten) (Required):</label>
+                    <input type="number" name="characters" className="form-control" min="1" max="10" required={true} id="id_characters" value={s.characters} onChange={characters}/>
                 </div>
-                <button class="btn btn-primary">Rate</button>
+                <button className="btn btn-primary">Rate</button>
             </form>
         </div>
     )
@@ -150,7 +146,7 @@ function Rating() {
                 ratings: d
             })
         })
-        .catch(e => setState({...state}))
+        .catch(() => {})
     };
 
     React.useEffect(() => getRatings(), []);

@@ -181,3 +181,28 @@ button {
   object-fit: cover;
   margin-left: 1rem;
 }
+
+.reader-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+}
+.reader-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+#content {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem;
+  border-radius: 8px;
+}
+#content[data-font="serif"] { font-family: Georgia, "Times New Roman", serif; }
+#content[data-theme="sepia"] { background: #f4ecd8; color: #433422; }
+#content[data-theme="light"] { background: #ffffff; color: #1b1b1b; }
+#content[data-theme="night"] { background: #000000; color: #c9c9c9; }
+#content p { margin-bottom: 1em; }

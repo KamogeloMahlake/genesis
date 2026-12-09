@@ -6,6 +6,6 @@ from novel.helpers import average_stars
 register = template.Library()
 
 @register.filter
-def star(value):
+def stars(value):
     return average_stars(value)
     

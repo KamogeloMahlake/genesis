@@ -1,5 +1,5 @@
 {% extends "novel/layout.html" %}
-
+{% load math_extras %}
 {% block title %}
   Genesis | Bookmarks
 {% endblock %}
@@ -15,16 +15,7 @@
         <div>
           <h6>{{novel.title}}</h6>
           <div>
-            <span class="fa fa-star {% if novel.average_rating > 0 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 1 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 2 %} checked {% endif %}"></span>            
-            <span class="fa fa-star {% if novel.average_rating > 3 %} checked {% endif %}" ></span>
-            <span class="fa fa-star {% if novel.average_rating > 4 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 5 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 6 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 7 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 8 %} checked {% endif %}" ></span>
-            <span class="fa fa-star {% if novel.average_rating > 9 %} checked {% endif %}"></span>
+            {% for on in novel.average_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
           </div>
         </div>
       </a>

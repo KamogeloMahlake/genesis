@@ -10,9 +10,10 @@
       {{errors}}
   </p>
   {% if edit %}
-  <a href="{% url 'delete' view='chapter' id=id %}" class="btn btn-danger">
-              Delete
-  </a>
+  <form method="post" action="{% url 'delete' view='chapter' id=id %}" onsubmit="return confirm('Delete this chapter?');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Delete</button>
+  </form>
   {% endif %}
 </div>
 

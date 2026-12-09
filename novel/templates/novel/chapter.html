@@ -9,7 +9,7 @@
 {% block body %}
 <script>
   document.addEventListener("DOMContentLoaded", async () => {
-    let response = await fetch("{% url 'last_read' novel_id=chapter.novel_id chapter_id=chapter.id %}");
+    let response = await csrfFetch("{% url 'last_read' novel_id=chapter.novel_id chapter_id=chapter.id %}", { method: "POST" });
     let data = await response.json();
     console.log(data);
   })
@@ -32,16 +32,42 @@
 
   <div style="margin-top: auto" class="d-flex justify-content-evenly">
     {% if chapter.previous %}
-      <a class="btn btn-primary" href="{% url 'chapter' id=chapter.previous%}">Previous</a> 
+      <a class="btn btn-primary" id="prev-chapter" href="{% url 'chapter' id=chapter.previous%}">Previous</a> 
     {% endif%}
     <a class="btn btn-primary" href="{% url 'chapters' id=chapter.novel_id page_nr=1%}" >Chapter List</a>
     {% if chapter.next %}
-      <a class="btn btn-primary" href="{% url 'chapter' id=chapter.next%}">Next</a> 
+      <a class="btn btn-primary" id="next-chapter" href="{% url 'chapter' id=chapter.next%}">Next</a> 
     {% endif%}
   </div>
 </div>
 
 <hr>
+<div id="reader-bar" class="reader-bar" hidden>
+  <span>Reading settings</span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-reader="smaller" aria-label="Smaller text">A&minus;</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-reader="larger" aria-label="Larger text">A+</button>
+  <label>Font
+    <select data-reader="font" class="form-select form-select-sm">
+      <option value="sans">Sans-serif</option>
+      <option value="serif">Serif</option>
+    </select>
+  </label>
+  <label>Spacing
+    <select data-reader="spacing" class="form-select form-select-sm">
+      <option value="1.5">Normal</option>
+      <option value="1.8">Relaxed</option>
+      <option value="2.1">Wide</option>
+    </select>
+  </label>
+  <label>Theme
+    <select data-reader="theme" class="form-select form-select-sm">      <option value="default">Site default</option>
+      <option value="sepia">Sepia</option>
+      <option value="light">Light</option>
+      <option value="night">Night</option>
+    </select>
+  </label>
+  <button type="button" class="btn btn-sm btn-link" data-reader="reset">Reset</button>
+</div>
 
 <div id="content">{{chapter.content | safe }}</div>
 <div style="margin-top: auto" class="d-flex justify-content-evenly">
@@ -65,6 +91,7 @@
 <div id="comments">
 </div>
 
+<script src="{% static 'novel/reader.js'%}"></script>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>

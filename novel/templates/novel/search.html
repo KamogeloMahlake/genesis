@@ -1,4 +1,5 @@
 {% extends "novel/layout.html" %}
+{% load math_extras %}
 
 {% block title %}
   Search: "{{query}}"
@@ -13,16 +14,7 @@
         <div>
           <h6>{{novel.title}}</h6>
           <div>
-            <span class="fa fa-star {% if novel.average_rating > 0 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 1 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 2 %} checked {% endif %}"></span>            
-            <span class="fa fa-star {% if novel.average_rating > 3 %} checked {% endif %}" ></span>
-            <span class="fa fa-star {% if novel.average_rating > 4 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 5 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 6 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 7 %} checked {% endif %}"></span>
-            <span class="fa fa-star {% if novel.average_rating > 8 %} checked {% endif %}" ></span>
-            <span class="fa fa-star {% if novel.average_rating > 9 %} checked {% endif %}"></span>
+            {% for on in novel.average_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
           </div>
         </div>
       </a>
@@ -30,10 +22,10 @@
 </div>
 <nav aria-label="...">
   <ul class="pagination justify-content-center">
-    <a href="{% url 'search' page_nr=1 %}?q={{query}}"><li class="page-item"><span class="page-link">First</span></li></a>
+    <a href="{% url 'search' page_nr=1 %}?q={{ query|urlencode }}"><li class="page-item"><span class="page-link">First</span></li></a>
     
     {% for i in num %}
-    <a href="{% url 'search' page_nr=i%}?q={{query}}">
+    <a href="{% url 'search' page_nr=i%}?q={{ query|urlencode }}">
       <li class="{% if current == i%}page-item active {% else %} page-item {% endif %}">
         <span class="page-link">{{i}}
         </span>
@@ -42,7 +34,7 @@
     </a>
     {% endfor %}
 
-    <a href="{% url 'search' page_nr=last%}?q={{query}}"><li class="page-item"><span class="page-link">Last</span></li></a>
+    <a href="{% url 'search' page_nr=last%}?q={{ query|urlencode}}"><li class="page-item"><span class="page-link">Last</span></li></a>
 
   </ul>
 </nav>

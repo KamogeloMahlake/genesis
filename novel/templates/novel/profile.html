@@ -113,16 +113,9 @@
       <div>
         <h6>{{novel.title}}</h6>
         <div>
-          <span class="fa fa-star {% if novel.average_rating > 0 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 1 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 2 %} checked {% endif %}"></span>            
-          <span class="fa fa-star {% if novel.average_rating > 3 %} checked {% endif %}" ></span>
-          <span class="fa fa-star {% if novel.average_rating > 4 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 5 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 6 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 7 %} checked {% endif %}"></span>
-          <span class="fa fa-star {% if novel.average_rating > 8 %} checked {% endif %}" ></span>
-          <span class="fa fa-star {% if novel.average_rating > 9 %} checked {% endif %}"></span>
+          {% for on in novel.average_rating|stars%}
+            <span class="fa fa-star{% if on %}checked {% endif %}"></span>
+          {% endfor %}
         </div>
       </div>
     </a>
@@ -137,7 +130,7 @@
 
     <div class="d-flex w-100 justify-content-between">
       {% if comment.novel %}
-      <a href="{% url 'novel' id=comment.novel.id %}">
+      <a href="{% url 'chapter' id=comment.novel.id %}">
         <h5 class="mb-1">{{comment.novel.novel}}</h5>
       </a>
       {% endif %}
@@ -150,7 +143,10 @@
       </a>
       {% endif %}
       {% if is_own_profile %}
-        <a href="{% url 'delete_comment' id=comment.id %}"><small style="color: red">Delete</small></a>
+        <form method="post" action="{% url 'delete_comment' id=comment.id %}" onsubmit="return confirm('Delete this comment?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link p-0" style="color: red"><small>Delete</small></button>
++       </form>
       {% else %}
         <small>{{comment.date}}</small>
       {% endif %}

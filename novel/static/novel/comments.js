@@ -30,60 +30,41 @@ function CommentText({ comment }) {
     </div>
   );
 }
-function Comment({ userName, image, comment, date, user, likesCount, liked, id, disliked, dislikesCount, load, replies }) {
+
+function sendJson(url, body) {
+  return csrfFetch(url, {method: 'POST', body: JSON.stringify(body || {})})
+    .then(r => r.json().catch(() => ({})).then(d => {
+      if (!r.ok) throw new Error(d.error || 'Someting went wrong');
+    }));
+}
+
+function Comment({ userName, image, comment, date, loggedIn, likesCount, liked, id, disliked, dislikesCount, load, replies }) {
   const [s, setS] = React.useState({
     showForm: false,
     text: "",
     showReplies: false
   });
 
-  const handleLike = (e) => {
-    if (!user) return;
+  const react = (kind) => (e) => {
     e.preventDefault();
-    console.log(id);
-    console.log(e.target);
-    console.log(e.target.name);
-    fetch(`/like/${id}`)
-      .then(r => r.json())
-      .then(d => {
-        load();
-      })
-      .catch(e => console.log(e));
-  };
+    if (!loggedIn) {alert('Log in to react to comments'); return}
+    sendJson(`/${kind}/${id}`).then(load).catch(err => alert(err.message));
+    };
 
-  const handleDislike = (e) => {
-    if (!user) return;
-    e.preventDefault();
-    fetch(`/dislike/${id}`)
-      .then(r => r.json())
-      .then(d => {
-        load();
-      })
-      .catch(e => console.log(e));
-  };
-
+  const handleLike = react('like');
+  const handleDislike = react('dislike');
   const submitReply = (e) => {
     e.preventDefault();
-    if (!user) return;
-    if (s.text.length === 0) return;
-    fetch(`/reply/${id}`, {
-      method: 'POST',
-      body: JSON.stringify({
-        text: s.text,
-      })
-    })
-      .then(r => r.json())
-      .then(d => {
-        setS({
-          text: '',
-          showForm: false
-        });
+    if (!loggedIn) {alert('Log in to reply'); return}
+    if (s.text.trim().length === 0) return;
+    sendJson(`/reply/${id}`, { text: s.text})
+      .then(() => {
+        setS({...s, text: '', showForm: false, showReplies: true});
         load();
-        console.log(d);
-        console.log(s);
       })
-      .catch(e => console.log(e));
+      .catch(err => alert(err.message));
   }
+
   const showRepliesForm = e => {
     setS({ ...s, showForm: !s.showForm });
   }
@@ -92,7 +73,7 @@ function Comment({ userName, image, comment, date, user, likesCount, liked, id, 
     <div className="list-group-item list-group-item-action">
       <div className="d-flex w-100 justify-content-between">
         <div>
-          <a href={`/profile/${user}`} style={{ display: 'flex' }}>
+          <a href={`/profile/${encodeURIComponent(username)}`} style={{ display: 'flex' }}>
             <img src={image} style={{ display: "inline-block", width: "2.1875rem", height: "2.1875rem", borderRadius: "50%", aspectRatio: "1", objectFit: "cover" }} />
             <p><strong>{userName}</strong> ⋅ <small>{date}</small></p>
           </a>
@@ -121,7 +102,7 @@ function Comment({ userName, image, comment, date, user, likesCount, liked, id, 
               userName={reply.user}
               comment={reply.comment}
               date={reply.date}
-              user={user}
+              loggedIn={loggedIn}
               likesCount={reply.likesCount}
               liked={reply.liked}
               id={reply.id}
@@ -162,7 +143,7 @@ function Comment({ userName, image, comment, date, user, likesCount, liked, id, 
   );
 }
 
-function CommentsList({ comments, load }) {
+function CommentsList({ comments, load, loggedIn }) {
   return (
     <div className="list-group" id="comments-view" style={{ margin: '2rem' }} >
       {comments.map(comment => (
@@ -171,7 +152,7 @@ function CommentsList({ comments, load }) {
           date={comment.date}
           comment={comment.comment}
           id={comment.id}
-          user={comment.isAuthor}
+          loggedIn={loggedIn}
           likesCount={comment.likesCount}
           liked={comment.liked}
           dislikesCount={comment.dislikesCount}
@@ -206,21 +187,10 @@ function App() {
 
   const handleSubmit = e => {
     e.preventDefault();
-    fetch(`/compose/${state.page}`, {
-      method: 'POST',
-      body: JSON.stringify({
-        text: state.text,
-        id: state.id
-      })
-    })
-      .then(r => r.json())
-      .then(d => {
-        console.log(d);
-        loadComments();
-      })
-      .catch(e => {
-        console.log(e);
-      });
+    if (state.text.trim().length === 0) return;
+    sendJson(`/compose/${state.page}`, { text: state.text, id: state.id })
+      .then(() => loadComments(1))
+      .catch(err => alert(err.message));
   };
 
   const loadComments = (page_nr = state.currentPage) => {
@@ -235,11 +205,8 @@ function App() {
           user: d.user,
           text: '',
         });
-        console.log(state.comments);
       })
-      .catch(e => {
-        console.log(e);
-      });
+      .catch(() => {});
   };
   React.useEffect(() => loadComments(), []);
 
@@ -250,11 +217,12 @@ function App() {
         handleTextChange={handleTextChange}
         value={state.text} />
 
-      <CommentsList comments={state.comments} load={() => loadComments()} />
+      <CommentsList comments={state.comments} load={() => loadComments()} loggedIn={state.user} />
       {state.numOfPages.length > 1 && <nav aria-label="...">
         <ul className="pagination justify-content-center">
           {state.numOfPages.map(p => (
             <li
+              key={p}
               className={p === state.currentPage ? 'page-item active disabled' : 'page-item'}
               style={{ cursor: 'pointer' }}
               onClick={() => {
