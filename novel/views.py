@@ -446,61 +446,44 @@ def delete_comment(request, id):
     )
 
 # ------------------------------------------------------------------------------------------------------- browsing
-def index(request):
-    lastest = cache.get("lastest")
-    popular = cache.get("popular")
-    chapters = cache.get("lastest_chapters")
-    novels = cache.get("novels")
+def _with_average(queryset):
+    return queryset.annotate(avg_rating=Avg("novel_ratings__average_rating"))
 
-    if not lastest or not popular or not chapters or not novels:
-        novels = Novel.objects.all()
-        lastest = novels.order_by("-date")[:9]
-        popular = novels.order_by("-views")[:9]
-        chapters = Chapter.objects.all().order_by("-id")[:100]
-        cache.set("novels", novels)
-        cache.set("lastest", lastest)
-        cache.set("popular", popular)
-        cache.set("lastest_chapters", chapters)
-    return render(
-        request,
-        "novel/index.html",
-        {
-            "recent_chapters": chapters,
-            "lastest": lastest,
-            "popular": popular,
-        },
-    )
+
+def index(request):
+    context = cache.get("home")
+    if context is None:
+        novels = _with_average(Novel.objects.all())
+        context = {
+                "lastest": list(novels.order_by("-date")[:9]),
+                "popular": list(novels.order_by("-views")[:9]),
+                "recent_chapters": list(Chapter.objects.select_related("novel").order_by("-id")[:100]),
+                }
+        cache.set("home", context, 60)
+    return render(request, "novel/index.html", context)
 
 
 def novels_view(request, order, page_nr):
+    if order not in NOVEL_ORDERINGS:
+        raise Http404
+    paginator = paginator(_with_average(Novel.objects.all()).order_by(order), 100)
     try:
-        novels = cache.get("novels")
+        current = paginator.page(page_nr)
+    except EmptyPage:
+        return HttpResponseRedirect(reverse("index"))
 
-        if not novels:
-            novels = Novel.objects.all()
-            print("here")
-            cache.set("novels", novels)
-
-        if "title" not in order:
-            novels = novels.order_by(order)
-        n = Paginator(novels, 100)
-        current_novels = n.page(page_nr)
-
-        return render(
+    return render(
             request,
             "novel/novels.html",
             {
-                "novels": current_novels.object_list,
-                "num": [i for i in range(1, n.num_pages + 1) if abs(i - page_nr) < 5],
-                "last": n.num_pages,
-                "title": f"Novels | Page {page_nr}  ",
+                "novels": current.object_list,
+                "num": [i for i in range(1, paginator.num_pages + 1) if abs(i - page_nr) < 5],
+                "last": paginator.num_pages,
+                "title": f"Novels | Page {page_nr}",
                 "current": page_nr,
-                "order": order,
-            },
-        )
-
-    except EmptyPage:
-        return HttpResponseRedirect(reverse(index))
+                "order": order
+            }
+            )
 
 
 def download_epub(request, id):
@@ -508,7 +491,7 @@ def download_epub(request, id):
     chapters = Chapter.objects.filter(novel=novel).order_by("num")
 
     response = HttpResponse(content_type="application/epub+zip")
-    response["Content-Disposition"] = f'attachment; filename="{novel.title}.epub"'
+    response["Content-Disposition"] = content_disposition_header(True, safe_filename(novel.title, "epub"))
 
     from ebooklib import epub
 
@@ -522,7 +505,7 @@ def download_epub(request, id):
         des = epub.EpubHtml(
             title="Description", file_name="description.xhtml", lang="en"
         )
-        des.content = f"<h1>Description</h1><p>{novel.description}</p>"
+        des.content = f"<h1>Description</h1>{novel.description}"
         book.add_item(des)
         book.toc.append(epub.Link("description.xhtml", "Description", "description"))
         book.spine.append(des)
@@ -537,12 +520,9 @@ def download_epub(request, id):
         finally:
             novel.novel_image.close()
 
-
-
-    
     for chapter in chapters:
         c = epub.EpubHtml(title=chapter.title, file_name=f"{chapter.num}.xhtml")
-        c.content = f"<h1>{chapter.title}</h1><p>{text_to_html(chapter.content) if 'window.pubfuturetag' in chapter.content else chapter.content}</p>"
+        c.content = f"<h1>{chapter.title}</h1>{text_to_html(chapter.content) if 'window.pubfuturetag' in chapter.content else chapter.content}"
         book.add_item(c)
         book.toc.append(c)
         book.spine.append(c)
@@ -555,193 +535,114 @@ def download_epub(request, id):
 
 
 def chapters_view(request, id, page_nr):
-    try:
-        n = cache.get(f"novel_{id}")
-        chapters = cache.get(f"chapters_{id}")
-
-        if not chapters or not n:
-            n = get_object_or_404(Novel, pk=id)
-            chapters = Chapter.objects.filter(novel=n)
-
-            cache.set(f"novel_{id}", n)
-            cache.set(f"chapters_{id}", chapters)
-
-        c = Paginator(chapters, 100)
-        current_chapters = c.page(page_nr)
-
-        return render(
-            request,
-            "novel/chapters.html",
+   novel = get_object_or_404(Novel, pk=id)
+   paginator = Paginator(Chapter.objects.filter(novel=novel), 100)
+   
+   try:
+       current = paginator.page(page_nr)
+   except EmptyPage:
+       return HttpResponseRedirect(reverse("novel"), kwargs={"id": id})
+   return render(
+           request, 
+           "novels/chapters.html",
             {
-                "title": f"{n.title} | Page {page_nr}",
-                "chapters": [
-                    chapter.serialize() for chapter in current_chapters.object_list
-                ],
-                "last": c.num_pages,
+                "title": f"{novel.title} | Page {page_nr}",
+                "chapters": [chapter.serialize() for chapter in current.object_list],
+                "last": paginator.num_pages,
                 "current": page_nr,
-                "num": [i for i in range(1, c.num_pages + 1) if abs(i - page_nr) < 5],
+                "num": [i for i in range(1, paginator.num_pages + 1) if abs(i - page_nr) < 5],
                 "id": id,
-                "name": n.title,
-                "is_author": n.user == request.user,
-            },
-        )
-    except EmptyPage:
-        return HttpResponseRedirect(reverse(novel, kwargs={"id": id}))
+                "name": novel.title,
+                "is_author": novel.user == request.user
+                }
+           )
 
 
 def novel(request, id):
-    novel = cache.get(f"novel_{id}")
-    chapters = cache.get(f"chapters_{id}")
-    rating = cache.get(f"rating_{id}")
-
-    if not novel or not chapters:
-        novel = get_object_or_404(Novel, pk=id)
-        chapters = Chapter.objects.filter(novel=novel)
-
-        cache.set(f"novel_{id}", novel)
-        cache.set(f"chapters_{id}", chapters)
-
-    chapters = chapters[:20]
-
-    if len(novel.novel_ratings.all()) > 0 and not rating:
-        rating = {
-            "story": fmean(
-                [
-                    rating.story if rating.story else 0
-                    for rating in novel.novel_ratings.all()
-                ]
-            ),
-            "characters": fmean(
-                [
-                    rating.characters if rating.characters else 0
-                    for rating in novel.novel_ratings.all()
-                ]
-            ),
-            "world": fmean(
-                [
-                    rating.world if rating.world else 0
-                    for rating in novel.novel_ratings.all()
-                ]
-            ),
-            "writing": fmean(
-                [
-                    rating.writing if rating.writing else 0
-                    for rating in novel.novel_ratings.all()
-                ]
-            ),
-            "average": fmean(
-                [
-                    rating.average_rating if rating.average_rating else 0
-                    for rating in novel.novel_ratings.all()
-                ]
-            ),
-        }
-        cache.set(f"rating_{id}", rating, 300)
+    novel = get_object_or_404(Novel.objects.select_related("user"), pk=id)
+    chapters = list(novel.chapters.all()[:20])
 
     last_chapter = None
-
+    has_bookmark = False
     if request.user.is_authenticated:
-        try:
-            b = Bookmark.objects.get(
-                user=request.user, novel=novel, chapter__isnull=False
-            )
-            last_chapter = b.chapter.id if b else None
-            print(last_chapter)
-        except Exception:
-            print(None)
-    
+        saved = Bookmark.objects.filter(user=request.user, novel=novel)
+        has_bookmark = saved.filter(chapter=None).exists()
+        latest = saved.filter(chapter__isnull=False).order_by("-id").first
+        last_chapter = latest.chapter_id if latest else None
     return render(
-        request,
-        "novel/novel.html",
-        {
-            "novel": novel.serialize(request.user),
-            "chapters": [chapter.serialize() for chapter in chapters],
-            "chapter_id": chapters[0].id if chapters else 0,
-            "bookmark": (
-                True
-                if request.user.is_authenticated and Bookmark.objects.filter(user=request.user, novel=novel, chapter=None)
-                else False
-            ),
-            "last_chapter": last_chapter,
-            "rating": rating if len(novel.novel_ratings.all()) > 0 else {},
-        },
-    )
-
+            request,
+            "novel/novel.html",
+            {
+                "novel": novel.serialize(request.user),
+                "chapters": [chapter.serialize() for chapter in chapters],
+                "chapter_id": chapters[0].id if chapters else 0,
+                "bookmark": has_bookmark,
+                "last_chapter": last_chapter
+                }
+            )
+                   
 
 def chapter(request, id):
-    chap = cache.get(f"chapter_{id}")
+   chap = get_object_or_404(Chapter.objects.select_related("novel"), pk=id)
+   Chapter.objects.filter(pk=chap.pk).update(views=F("views") + 1)
+   Novel.objects.filter(pk=chap.novel_id).update(views=F("views") + 1)
+   chap.views += 1 
+   return render(request, "novel/chapter.html", {"chapter": chap.view()})
 
-    if chap:
-        novel = cache.get(f"novel_{chap.novel.id}")
-    else:
-        chap = get_object_or_404(Chapter, pk=id)
-        novel = get_object_or_404(Novel, pk=chap.novel.id)
-
-        cache.set(f"chapter_{id}", chap, 300)
-        cache.set(f"novel_{novel.id}", novel)
-
-    novel.views += 1
-    chap.views += 1
-
-    novel.save()
-    chap.save()
-    return render(
-        request,
-        "novel/chapter.html",
-        {
-            "chapter": chap.view(),
-        },
-    )
+# --------------------------------------------------------------------------------------- authentication
+def _safe_next(request, value):
+    allowed = url_has_allowed_host_and_scheme(value, allowed_hosts={request.get_host()}. require_https=request.is_secure())
+    return value if value and allowed else reverse("index")
 
 
 def login_view(request):
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
     if request.method == "POST":
-        username = request.POST["username"]
-        password = request.POST["password"]
+        username = request.POST.get("username", "")
+        password = request.POST.get("password", "")
         user = authenticate(request, username=username, password=password)
 
         if user is not None:
             login(request, user)
-            return HttpResponseRedirect(reverse("index"))
+            return HttpResponseRedirect(_safe_next(request, next_url))
         else:
             return render(
                 request,
                 "novel/login.html",
-                {"message": "Invalid username and/or password"},
+                {"message": "Invalid username and/or password", "next": next_url},
             )
     else:
-        return render(request, "novel/login.html")
+        return render(request, "novel/login.html", {"next": next_url})
 
 
 def logout_view(request):
     logout(request)
     return HttpResponseRedirect(reverse("index"))
 
-
 def register(request):
-    if request.method == "POST":
-        username = request.POST["username"]
-        email = request.POST["email"]
-
-        password = request.POST["password"]
-        confirmation = request.POST["confirmation"]
-
-        if password != confirmation:
-            return render(
-                request, "novel/register.html", {"message": "Passwords must match"}
-            )
-
-        try:
-            user = User.objects.create_user(username, email, password)
-            user.save()
-        except IntegrityError:
-            return render(
-                request, "novel/register.html", {"message": "Username already taken"}
-            )
-        login(request, user)
-        return HttpResponseRedirect(reverse("index"))
-    else:
+    if request.method != "POST":
         return render(request, "novel/register.html")
 
+    username = request.POST.get("username", "").strip()
+    email = request.POST.get("email", "").strip()
+    password = request.POST.get("password", "")
+    confirmation = request.POST.get("confirmation", "")
 
+    def fail(message):
+        return render(request, "novel/register.html", {"message": message})
+
+    if not username:
+        return fail("Choose a username")
+    if password != confirmation:
+        return fail("Passwords must match")
+    if User.objects.filter(username__iexact=username).exists():
+        return fail("Username already taken")
+    try:
+        validate_password(password, User(username=username, email=email))
+    except ValidationError as exc:
+        return fail(" ".join(exc.messages))
+
+    user = User.objects.create_user(username, email, password)
+    login(request, user)
+    return HttpResponseRedirect(reverse("index"))
 
