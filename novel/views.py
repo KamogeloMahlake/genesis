@@ -144,82 +144,74 @@ def last_read(request, novel_id, chapter_id):
         Bookmark.objects.create(user=request.user, novel_id=novel_id, chapter=chapter)
     return JsonResponse({"message": "Success"})
 
-
-@csrf_exempt
+# ---------------------------------------------------------------------------------------------- chapter and novel creation
 @login_required
 def create_chapter(request, id):
-    if request.method == "POST":
-        form = NewChapterForm(request.POST)
-        novel = get_object_or_404(Novel, pk=id)
-
-        if novel.user != request.user:
-            raise PermissionDenied
-
-        if form.is_valid():
-            chapter = Chapter(
-                num=form.cleaned_data["num"],
-                content=text_to_html(form.cleaned_data["content"]),
-                title=form.cleaned_data["title"],
-                novel=novel,
-            )
-            chapter.save()
-            cache.delete(f"chapters_{id}")
-
-            return HttpResponseRedirect(reverse("chapter", kwargs={"id": chapter.id}))
-
-        else:
-            return render(
-                request,
-                "novel/create_chapter.html",
-                {"form": NewChapterForm(), "errors": form.errors},
-            )
-
-    return render(request, "novel/create_chapter.html", {"form": NewChapterForm()})
-
-
-@csrf_exempt
-@login_required
-def edit_chapter(request, id):
-    chapter = get_object_or_404(Chapter, pk=id)
-
-    if chapter.novel.user != request.user:
+    novel = get_object_or_404(Novel, pk=id)
+    if novel.user != request.user:
         raise PermissionDenied
 
     if request.method == "POST":
         form = NewChapterForm(request.POST)
 
         if form.is_valid():
-            chapter.title = form.cleaned_data["title"]
-            chapter.num = form.cleaned_data["num"]
-            chapter.content = text_to_html(form.cleaned_data["content"])
+            if novel.chapters.filter(num=form.cleaned_data["num"]).exists():
+                form.add_error("num", "This novel already has chapter with that number")
+            else:
+                chapter = Chapter.objects.create(
+                    num=form.cleaned_data["num"],
+                    content=text_to_html(form.cleaned_data["content"]),
+                    title=form.cleaned_data["title"],
+                    novel=novel,
+                )
+                cache.delete("home")
 
-            chapter.save()
-            cache.delete(f"chapters_{chapter.novel.id}")
-            cache.delete(f"chapter_{chapter.id}")
-            return HttpResponseRedirect(reverse("chapter", kwargs={"id": chapter.id}))
+                return HttpResponseRedirect(reverse("chapter", kwargs={"id": chapter.id}))
 
-        else:
-            return render(
+        return render(
+                request, "novel/create_chapter.html", {"form": form, "errors": form.errors}
+                )
+
+    last = novel.chapters.order_by("-num").first()
+    form = NewChapterForm(initial={"num": last.num + 1 if last else 1})
+    return render(request, "novel/create_chapter.html", {"form": form})
+
+
+@login_required
+def edit_chapter(request, id):
+    chapter = get_object_or_404(Chapter, pk=id)
+
+    if chapter.novel.user != request.user:
+        raise PermissionDenied
+    
+    context = {"edit": True, "id": chapter.id}
+    if request.method == "POST":
+        form = NewChapterForm(request.POST)
+
+        if form.is_valid():
+            clash = chapter.novel.chapters.filter(num=form.cleaned_data["num"]).exclude(pk=chapter.pk)
+            if clash.exists():
+                form.add_error("num", "This novel already has a chapter with that number.")
+            else:
+                chapter.title = form.cleaned_data["title"]
+                chapter.num = form.cleaned_data["num"]
+                chapter.content = text_to_html(form.cleaned_data["content"])
+
+                chapter.save()
+                cache.delete("home")
+                return HttpResponseRedirect(reverse("chapter", kwargs={"id": chapter.id}))
+        return render(
                 request,
                 "novel/create_chapter.html",
-                {
-                    "form": NewChapterForm(
-                        initial={
-                            "title": chapter.title,
-                            "num": chapter.num,
-                            "content": html_to_text(chapter.content),
-                        }
-                    ),
-                    "errors": form.errors,
-                    "edit": True,
-                    "id": chapter.id,
-                },
-            )
+                {**context, "form": form, "errors": form.errors}
+                )
 
+        
     return render(
         request,
         "novel/create_chapter.html",
         {
+            **context,
             "form": NewChapterForm(
                 initial={
                     "title": chapter.title,
@@ -227,48 +219,33 @@ def edit_chapter(request, id):
                     "content": html_to_text(chapter.content),
                 }
             ),
-            "edit": True,
-            "id": chapter.id,
         },
     )
 
 
-@csrf_exempt
-@login_required(redirect_field_name=None, login_url="/login")
+@login_required
 def create_novel(request):
     if request.method == "POST":
         form = NewNovelForm(request.POST, request.FILES)
         if form.is_valid():
-            title = form.cleaned_data["title"]
-            description = form.cleaned_data["description"]
-            genres = form.cleaned_data["genres"]
-            novel_image = form.cleaned_data["novel_image"]
-
-            novel = Novel(
-                title=title,
-                description=text_to_html(description),
-                novel_image=novel_image,
+            novel = Novel.objects.create(
+                title=form.cleaned_data["title"],
+                description=text_to_html(form.cleaned_data["description"]),
+                novel_image=form.cleaned_data["novel_image"],
                 user=request.user,
-            )
-            novel.save()
-            novel.genres.set(genres)
-            novel.save()
-            cache.delete("novels")
+                )
+            novel.genres.set(form.cleaned_data["genres"])
+            cache.delete("home")
             return HttpResponseRedirect(reverse("novel", kwargs={"id": novel.id}))
-        else:
-            return render(
-                request,
-                "novel/create_novel.html",
-                {"form": NewNovelForm, "errors": form.errors},
-            )
+
+        return render(request, "novel/create_novel.html", {"form": form, "errors": form.errors})
+
     return render(request, "novel/create_novel.html", {"form": NewNovelForm()})
 
 
-@csrf_exempt
 @login_required
 def edit_novel(request, id):
     novel = get_object_or_404(Novel, pk=id)
-
     if novel.user != request.user:
         raise PermissionDenied
 
@@ -276,41 +253,16 @@ def edit_novel(request, id):
         form = NewNovelForm(request.POST, request.FILES)
 
         if form.is_valid():
-            title = form.cleaned_data["title"]
-            description = form.cleaned_data["description"]
-            genres = form.cleaned_data["genres"]
-            novel_image = form.cleaned_data["novel_image"]
-
-            if title:
-                novel.title = title
-            if description:
-                novel.description = text_to_html(description)
-            if novel_image:
-                novel.novel_image = novel_image
-
-            if genres:
-                novel.genres.clear()
-                novel.genres.set(genres)
+            novel.title = form.cleaned_data["title"]
+            novel.description = text_to_html(form.cleaned_data["description"])
+            if form.cleaned_data["novel_image"]:
+                novel.novel_image = form.cleaned_data["novel_image"]
             novel.save()
-            cache.delete(f"novel_{id}")
+            novel.genres.set(form.cleaned_data["genres"])
+            cache.delete("home")
             return HttpResponseRedirect(reverse("novel", kwargs={"id": id}))
-        else:
-            return render(
-                request,
-                "novel/create_novel.html",
-                {
-                    "form": NewNovelForm(
-                        initial={
-                            "title": novel.title,
-                            "description": html_to_text(novel.description),
-                            "genres": novel.genres.all(),
-                            "novel_image": novel.novel_image,
-                        }
-                    ),
-                    "edit": True,
-                    "errors": form.errors,
-                },
-            )
+        return render(request, "novel/create_novel.html", {"form": form, "edit": True, "errors": form.errors})
+    
     return render(
         request,
         "novel/create_novel.html",
@@ -319,6 +271,7 @@ def edit_novel(request, id):
                 initial={
                     "title": novel.title,
                     "description": html_to_text(novel.description),
+                    "genres": novel.genres.all(),
                 }
             ),
             "edit": True,
@@ -326,183 +279,160 @@ def edit_novel(request, id):
     )
 
 
+@require_POST
+@login_required
+def delete(request, view, id):
+    if view == "novel":
+        target = get_object_or_404(Novel, pk=id)
+        owner = target.user
+    elif view == "chapter":
+        target = get_object_or_404(Chapter, pk=id)
+        owner = target.novel.user
+
+    else:
+        raise Http404
+    if request.user == owner:
+        raise PermissionDenied
+
+    novel_id = target.novel_id if view == "chapter" else None
+    target.delete()
+    cache.delete("home")
+
+    if view == "novel":
+        return HttpResponseRedirect(reverse("profile", kwargs={"username": owner.username}))
+    return HttpResponseRedirect(reverse("chapters", kwargs={"id": novel_id, "page_nr": 1}))
+
+# ------------------------------------------------------------------------------------------- searching
 def search(request, page_nr=0):
-    query = request.GET.get("q")
+    query = request.GET.get("q", "").strip()
+    found = Novel.objects.filter(title__icontains=query) if query else Novel.objects.none()
 
+    if page_nr == 0:
+        return JsonResponse(
+                [{"id": n.id, "title": n.title for n in found[:10]}], safe=False
+                )
+
+    paginator = Paginator(found, 10)
     try:
-        novels = cache.get("novels")
-        if not novels:
-            raise Exception
-
-        novels = novels.filter(title__icontains=query)
-
-    except Exception:
-        novels = Novel.objects.filter(title__icontains=query)
-
-    if page_nr > 0:
-        try:
-            c = Paginator(novels, 10)
-            current_novels = c.page(page_nr)
-        except Exception:
-            return HttpResponseRedirect(reverse("index"))
-
-        return render(
+        current = paginator.page(page_nr)
+    except EmptyPage:
+        return HttpResponseRedirect(reverse("index"))
+    return render(
             request,
             "novel/search.html",
             {
                 "query": query,
-                "num": [i for i in range(1, c.num_pages + 1)],
+                "num": list(range(1, paginator.num_pages + 1)),
                 "current": page_nr,
-                "novels": [
-                    novel.serialize(request.user)
-                    for novel in current_novels.object_list
-                ],
-                "last": c.num_pages,
+                "novels": [novel.serialize(request.user) for novel in current.object_list],
+                "last": paginator.num_pages
             },
         )
+    
 
-    return JsonResponse(
-        [novel.serialize(request.user) for novel in novels], status=200, safe=False
-    )
-
-
-@csrf_exempt
-@login_required(redirect_field_name=None, login_url="/login")
+# ------------------------------------------------------------------------------------------ comments
+@require_POST
 def compose(request, page):
-    if request.method != "POST":
-        return JsonResponse({"error": "POST request required"}, status=400)
+    if not request.user.is_authenticated:
+        return _login_required_json()
+    if page not in ("novel", "chapter"):
+        raise Http404
 
-    data = json.loads(request.body)
+    data = _json_body(request)
     try:
-        if data["text"]:
-            if page == "novel":
-                post = Comment(
-                    user=request.user,
-                    comment=data["text"],
-                    novel=get_object_or_404(Novel, pk=int(data["id"])),
-                )
-            else:
-                post = Comment(
-                    user=request.user,
-                    comment=data["text"],
-                    chapter=get_object_or_404(Chapter, pk=int(data["id"])),
-                )
-
-            post.save()
-
-            return JsonResponse({"message": "Comment successfully saved"}, status=201)
-    except IndexError:
-        return JsonResponse({"error": "Chapter or Novel DoesNotExist"})
-    except Exception as e:
-        return JsonResponse({"error": "Invalid"})
-    return JsonResponse({"error": "Comment can not be empty"}, status=400)
+        text = clean_comment(data)
+        target_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Comment can not be empty or invalid."}, status=400)
+    
+    if page == "novel":
+        post = Comment(user=request.user, comment=text, novel=get_object_or_404(Novel, pk=target_id))
+    else:
+        post = Comment(user=request.user, comment=text, chapter=get_object_or_404(Chapter, pk=target_id))
+    post.save()
+    return JsonResponse({"message": "Comment successfully saved"}, status=201)
 
 
-@csrf_exempt
-@login_required(redirect_field_name=None, login_url="/login")
+@require_POST
 def reply(request, id):
-    if request.method != "POST":
-        return JsonResponse({"error": "POST request required"}, status=400)
-
-    data = json.loads(request.body)
+    if not request.user.is_authenticated:
+        return _login_required_json()
+    parent = get_object_or_404(Comment, pk=id)
     try:
-        if data["text"]:
-            parent = get_object_or_404(Comment, pk=id)
-            post = Comment(
-                user=request.user,
-                comment=data["text"],
-                parent_comment=parent,
-            )
-
-            post.save()
-
-            return JsonResponse({"message": "Comment successfully saved"}, status=201)
-    except Comment.DoesNotExist:
-        return JsonResponse({"error": "Comment DoesNotExist"})
-    except Exception as e:
-        return JsonResponse({"error": str(e)})
-    return JsonResponse({"error": "Comment can not be empty"}, status=400)
+        text = clean_comment(_json_body(request))
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    Comment.objects.create(user=request.user, comment=text, parent_comment=parent)
+    return JsonResponse({"message": "Comment successfully saved"}, status=201)
 
 
 def comments(request, view, page_id, page_nr):
     comments = (
-        Comment.objects.filter(novel=Novel.objects.get(pk=page_id))
+        Comment.objects.filter(novel=get_object_or_404(Novel, pk=page_id))
         if view == "novel"
-        else Comment.objects.filter(chapter=Chapter.objects.get(pk=page_id))
+        else Comment.objects.filter(chapter=get_object_or_404(Chapter, pk=page_id))
     )
 
     c = Paginator(comments.order_by("-id"), 10)
-    current_comments = c.page(page_nr)
+    try:
+        current_comments = c.page(page_nr)
+    except EmptyPage:
+        return JsonResponse({"error": "No such page"}, status=404)
 
     return JsonResponse(
         {
-            "num": [i for i in range(1, c.num_pages + 1)],
+            "num": list(range(1, c.num_pages + 1)),
             "current": page_nr,
             "comments": [
                 comment.serialize(request.user)
                 for comment in current_comments.object_list
             ],
-            "user": True if request.user.username else False,
-        },
-        safe=False,
+            "user": request.user.is_authenticated,
+        }
     )
 
 
+def _react(request, id, add_to, remove_from):
+    if not request.user.is_authenticated:
+        return _login_required_json()
+    comment = get_object_or_404(Comment, pk=id)
+    choosen, opposite = getattr(comment, add_to), getattr(comment, remove_from)
+    if choosen.filter(pk=request.user.pk).exists():
+        choosen.remove(request.user)
+    else:
+        opposite.remove(request.user)
+        choose.add(request.user)
+    return JsonResponse({"message": "Updated"})
+
+@require_POST
 def like(request, id):
-    comment = get_object_or_404(Comment, pk=id)
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "User not login"}, status=400)
+    return _react(request, id, "like", "dislike")
+    
 
-    if request.user in comment.like.all():
-        comment.like.remove(request.user)
-    else:
-        if request.user in comment.dislike.all():
-            comment.dislike.remove(request.user)
-        comment.like.add(request.user)
-
-    return JsonResponse({"message": "Like has been removed/added"})
-
-
+@require_POST
 def dislike(request, id):
-    comment = get_object_or_404(Comment, pk=id)
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "User not login"}, status=400)
-
-    if request.user in comment.dislike.all():
-        comment.dislike.remove(request.user)
-    else:
-        if request.user in comment.like.all():
-            comment.like.remove(request.user)
-        comment.dislike.add(request.user)
-
-    return JsonResponse({"message": "Dislike has been removed/added"})
+    return _react(request, id, "dislike", "like")
 
 
 def edit_comments(request, id):
     if request.method != "PUT":
-        return JsonResponse({"error": "PUT request required"}, status=400)
+        return JsonResponse({"error": "PUT request required"}, status=405)
 
-    if not request.user.username:
-        return JsonResponse({"error": "User must login"}, status=400)
+    if not request.user.is_authenticated:
+        return _login_required_json()
 
+    
+    comment = get_object_or_404(Comment, pk=id)
+    if comment.user != request.user:
+        return JsonResponse({"error": "Not allowed to edit comment"}, status=403)
     try:
-        comment = get_object_or_404(Comment, pk=id)
+        text = clean_comment(_json_body(request))
+    except ValueError as e:
+        return JsonResponse({"error": str(e)}, status=400)
+    comment.comment = text
+    comment.save(update_fields=["comment"])
+    return JsonResponse({"success": "Comment updated"})
 
-        if comment.user != request.user:
-            return JsonResponse({"error": "Not allowed to edit comment"}, status=401)
-
-        data = json.loads(request.body)
-
-        if data["text"]:
-            comment.text = data["text"]
-            comment.save()
-
-            return JsonResponse({"success": "Successfull edit"}, status=201)
-
-        return JsonResponse({"error": "Put can not be empty"}, status=400)
-
-    except Comment.DoesNotExist:
-        return JsonResponse({"error": "Post not found"}, status=404)
 
 @require_POST
 @login_required
@@ -515,7 +445,7 @@ def delete_comment(request, id):
         reverse("profile", kwargs={"username": request.user.username})
     )
 
-
+# ------------------------------------------------------------------------------------------------------- browsing
 def index(request):
     lastest = cache.get("lastest")
     popular = cache.get("popular")
@@ -814,31 +744,4 @@ def register(request):
         return render(request, "novel/register.html")
 
 
-@login_required
-def delete(request, view, id):
 
-    object = (
-        get_object_or_404(Novel, pk=id)
-        if view == "novel"
-        else get_object_or_404(Chapter, pk=id)
-    )
-    user = object.user if view == "novel" else object.novel.user
-    if request.user != user:
-        return HttpResponseRedirect(reverse("index"))
-
-    object.delete()
-
-    if view == "novel":
-        cache.delete("novels")
-        cache.delete(f"novel_{object.id}")
-
-    else:
-        cache.delete(f"chapters_{object.novel.id}")
-        cache.delete(f"chapter_{object.id}")
-    if view == "novel":
-        return HttpResponseRedirect(
-            reverse("profile", kwargs={"username": user.username})
-        )
-    return HttpResponseRedirect(
-        reverse("chapters", kwargs={"id": object.novel.id, "page_nr": 1})
-    )
