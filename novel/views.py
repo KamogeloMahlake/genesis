@@ -107,7 +107,7 @@ def edit_profile(request):
                 )
     return render(request, "novel/edit_profile.html", {"form": EditProfileForm(instance=user)})
 
-@login_required()
+@login_required
 def bookmarks(request):
     novels = Bookmark.objects.filter(user=request.user, chapter=None).select_related("novel")
 
@@ -234,7 +234,7 @@ def create_novel(request):
                 novel_image=form.cleaned_data["novel_image"],
                 user=request.user,
                 )
-            novel.genres.set(form.cleaned_data["genres"])
+            novel.genres.set(form.cleaned_data["genre"])
             cache.delete("home")
             return HttpResponseRedirect(reverse("novel", kwargs={"id": novel.id}))
 
@@ -258,7 +258,7 @@ def edit_novel(request, id):
             if form.cleaned_data["novel_image"]:
                 novel.novel_image = form.cleaned_data["novel_image"]
             novel.save()
-            novel.genres.set(form.cleaned_data["genres"])
+            novel.genres.set(form.cleaned_data["genre"])
             cache.delete("home")
             return HttpResponseRedirect(reverse("novel", kwargs={"id": id}))
         return render(request, "novel/create_novel.html", {"form": form, "edit": True, "errors": form.errors})
@@ -291,7 +291,7 @@ def delete(request, view, id):
 
     else:
         raise Http404
-    if request.user == owner:
+    if request.user != owner:
         raise PermissionDenied
 
     novel_id = target.novel_id if view == "chapter" else None
@@ -399,7 +399,7 @@ def _react(request, id, add_to, remove_from):
         choosen.remove(request.user)
     else:
         opposite.remove(request.user)
-        choose.add(request.user)
+        choosen.add(request.user)
     return JsonResponse({"message": "Updated"})
 
 @require_POST

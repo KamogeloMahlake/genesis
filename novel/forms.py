@@ -42,8 +42,8 @@ class NewNovelForm(forms.Form):
         widget=forms.Textarea(attrs={"class": "form-control"}),
     )
 
-    genre = forms.ModelMultipleChoiceField(
-            queryset=Genre.objects.all(),
+    genre = forms.MultipleChoiceField(
+            choices=[genre.serialize() for genre in Genre.objects.all()],
             widget=forms.CheckboxSelectMultiple,
             )
     def __init__(self, *args, novel=None, **kwargs):
@@ -54,11 +54,13 @@ class NewNovelForm(forms.Form):
         from .models import Novel
 
         title = self.cleaned_data["title"].strip()
-        taken = Novel.objects.filter(title_iexact=title)
+        """
+        taken = Novel.objects.filter(title__iexact=title)
         if self.novel is not None:
             taken = taken.exclude(pk=self.novel.pk)
         if taken.exists():
             raise forms.ValidationError("A novel with this title already exists")
+        """
         return title
 
 
