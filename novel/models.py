@@ -73,7 +73,7 @@ class Novel(models.Model):
             "comments": self.novel_comments.count(),
             "total_comments": Comment.objects.filter(Q(novel=self) | Q(chapter__novel=self)).count(),
             "views": self.views,
-            "latest_chapter": self.chapers.aggregate(latest=Max("num"))["latest"],
+            "latest_chapter": self.chapters.aggregate(latest=Max("num"))["latest"],
             "tags": [tag.name for tag in self.tags.all()],
             "genres": [genre.name for genre in self.genres.all()],
             "average_rating": self._average_rating(),
@@ -85,8 +85,8 @@ class Novel(models.Model):
         }
 
     def _average_rating(self):
-        average = self.novel_ratings,aggregate(average=Avg("average_rating"))["average"]
-        return round(average, 1)
+        average = self.novel_ratings.aggregate(average=Avg("average_rating"))["average"]
+        return round(average or 5, 1)
 
     def display_chapters(self):
         return self.chapters.count()

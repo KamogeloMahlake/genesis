@@ -1,26 +1,16 @@
 {% extends "novel/layout.html" %}
-{% load math_extras %}
-{% block title %}
-  Genesis | Bookmarks
-{% endblock %}
+
+{% block title %}Genesis | Bookmarks{% endblock %}
+
 {% block body %}
-<div>
-  <a href="{% url 'index'%}">Genesis</a> >> <span>Bookmarks</span>
-</div>
-<hr>
-<div class="index-novels">
-  {% for novel in novels %}
-    <a  class="mb-2" style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-        <img src="{{novel.image}}" style="display: inline-block; width: 4rem; height: 4rem; aspect-ratio: 1; object-fit: cover;" />
-        <div>
-          <h6>{{novel.title}}</h6>
-          <div>
-            {% for on in novel.average_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
-          </div>
-        </div>
-      </a>
-  {% empty %}
-    <h3 style="text-align: center;">You have no bookmarks yet.</h3>
+<div class="section-head"><h1>Saved novels</h1></div>
+<div class="shelf">
+  {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}
+  <div class="empty" style="grid-column: 1 / -1">
+    <h3>No bookmarks yet</h3>
+    <p class="mb-3">Bookmark a novel and it will show up here.</p>
+    <a class="btn btn-primary" href="{% url 'novels' order='-id' page_nr=1 %}">Browse novels</a>
+  </div>
   {% endfor %}
 </div>
 {% endblock %}

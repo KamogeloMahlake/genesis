@@ -1,3 +1,6 @@
+// Reading settings for chapter pages: text size, font, line spacing, theme.
+// Choices are saved in this browser (localStorage) and applied to every chapter.
+// Left/right arrow keys go to the previous/next chapter.
 (function () {
   "use strict";
 
@@ -19,6 +22,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) { /* private mode */ }
   }
 
+  // Never trust stored values: they are written back into style properties.
   function clean(s) {
     const size = Number(s.size);
     const spacing = ["1.5", "1.8", "2.1"].includes(String(s.spacing)) ? String(s.spacing) : DEFAULTS.spacing;
@@ -78,5 +82,6 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 
+  // Exposed for the tests only.
   window.__readerClean = clean;
 })();

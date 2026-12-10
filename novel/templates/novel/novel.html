@@ -1,5 +1,6 @@
 {% extends "novel/layout.html" %}
 {% load static %}
+{% load math_extras %}
 
 {% block title %}
 {{novel.title}}
@@ -10,123 +11,75 @@
 
 {% block body %}
 {% if novel.is_author %}
-<table class="table table-borderless">
-  <tbody>
-    <tr>
-      <td>
-        <a href="{% url 'edit_novel' id=novel.id%}" class="btn btn-primary">
-          Edit Novel
-        </a>
-      </td>
-      <td>
-        <a  href="{% url 'create_chapter' id=novel.id %}" class="btn btn-primary">
-          Add Chapter    
-        </a>
-      </td>
-      <td>
-          <form method="post" action="{% url 'delete' view='novel' id=novel.id %}" onsubmit="return confirm('Delete this novel and all its chapters?');">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-danger">Delete Novel</button>
-        </form>
-      </td>
-    </tr>
-  
-  </tbody>
-</table>
+<div class="owner-bar">
+  <a href="{% url 'edit_novel' id=novel.id%}" class="btn btn-sm btn-soft">Edit novel</a>
+  <a href="{% url 'create_chapter' id=novel.id %}" class="btn btn-sm btn-soft">Add chapter</a>
+  <form method="post" action="{% url 'delete' view='novel' id=novel.id %}" onsubmit="return confirm('Delete this novel and all its chapters?');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-danger">Delete novel</button>
+  </form>
+</div>
 {% endif %}
-<div>
 
+<section class="novel-hero">
+  <img class="novel-hero__cover" alt="Cover of {{novel.title}}" src="{{novel.image}}" />
+  <div>
+    <h1>{{novel.title}}</h1>
+    <p class="novel-hero__meta">by {{novel.author}}</p>
+    <p class="novel-hero__meta">{% if novel.status %}Completed{% else %}Ongoing{% endif %} &middot; {{novel.num}} chapters</p>
+    {% with s=novel.average_rating|score %}
+      <p class="rate mt-2"><i class="fa fa-star checked" aria-hidden="true"></i>{% if s %}{{ s }}<span class="visually-hidden"> out of 10</span>{% else %}Not rated yet{% endif %}</p>
+    {% endwith %}
+  </div>
+</section>
+
+<div class="actions">
+  {% if last_chapter %}
+    <a class="btn btn-primary btn-wide" href="{% url 'chapter' id=last_chapter %}">Continue reading</a>
+  {% else %}
+    <a id="continue" class="btn btn-primary btn-wide" href="{% url 'chapter' id=chapter_id %}">Start reading</a>
+  {% endif %}
+  <a class="btn btn-soft" href="{% url 'chapters' id=novel.id page_nr=1%}">Chapter list</a>
+  <a class="btn btn-soft" id="change" role="button" tabindex="0">{% if bookmark %}Remove bookmark{% else %}Bookmark{% endif %}</a>
+  <a class="btn btn-soft" href="{% url 'epub' id=novel.id %}">Download EPUB</a>
 </div>
-<div style="display: flex; justify-content: space-between; margin-bottom: 2rem; border: 1px solid white; padding: 1rem; border-radius: 15px;">
-  <img src="{{novel.image}}" class="images" style="width: 10rem; height: 10rem"/>
-  <ul class="list-group list-group-flush" style="width: 99%; height: auto;" >
-    
-    {% if last_chapter %}
-      <a class="list-group-item" href="{% url 'chapter' id=last_chapter %}" >
-        Continue Reading
-      </a>
-    {% else %}
-      <a id="continue" class="list-group-item" href="{% url 'chapter' id=chapter_id %}" >
-        Start Reading
-      </a>
-    {% endif %}
 
-    <a class="list-group-item" href="{% url 'chapters' id=novel.id page_nr=1%}">
-        Chapter List
-    </a>
-    
-    <a class="list-group-item" id="change" role="button" tabindex="0" style="cursor: pointer">
-    {% if bookmark %}
-        Remove Bookmark
-    {% else %}
-        Bookmark
-    {% endif %}
-    </a>
-    <a class="list-group-item" href="{% url 'epub' id=novel.id %}">
-        Download Epub
-    </a>
-  </ul>
-</div>
-<br>
-<h1>{{novel.title}}</h1>
-<br>
-
-<div  class="tab">
+<div class="tab" role="tablist">
   <button class="tablinks" onclick="openCity(event, 'info')" id="defaultOpen">Info</button>
-  <button class="tablinks" onclick="openCity(event, 'details')">Description</button>
-
+  <button class="tablinks" onclick="openCity(event, 'details')">About</button>
   <button class="tablinks" onclick="openCity(event, 'chapters')">Chapters</button>
   <button class="tablinks" onclick="openCity(event, 'comments')">Comments</button>
 </div>
 
 <div id="info" class="tabcontent">
-  <div>
-    <p><strong>Author: </strong>{{novel.author}}</p>
-    <p><strong>Status: </strong>{% if novel.status %}Completed{% else %}Ongoing{% endif %}</p>
-    <p><strong>Available: </strong>{{novel.num}} chapters</p>
-    <p><strong>Date Added: </strong>{{novel.date}}</p>
-    <p><strong>Total Views: </strong>{{novel.views}}</p>
-    <p><strong>Comments: </strong>{{novel.comments}}</p>
-    <p><strong>Total Comments: </strong>{{novel.total_comments}}</p>
-
+  <div class="facts">
+    <div class="fact"><small>Views</small><b>{{novel.views}}</b></div>
+    <div class="fact"><small>Chapters</small><b>{{novel.num}}</b></div>
+    <div class="fact"><small>Comments</small><b>{{novel.total_comments}}</b></div>
+    <div class="fact"><small>Added</small><b>{{novel.date}}</b></div>
   </div>
-  <p style="background-color: black;" class="d-grid gap-2 d-md-block">
-    <a style="width: 100%;" class="btn" data-bs-toggle="collapse" href="#genres" role="button" aria-expanded="false" aria-controls="genres">
-      Genres
-    </a>
-  </p>
-  <div class="collapse" id="genres">
-    <div class="card card-body ">
-      {% for genre in novel.genres %}
-        <a>{{genre}}</a>
-      {% endfor %}
-    </div>
+  <div class="tag-list">
+    {% for genre in novel.genres %}<span>{{genre}}</span>{% endfor %}
   </div>
-  <p style="background-color: black;" class="d-grid gap-2 d-md-block">
-    <a style="width: 100%;" class="btn" data-bs-toggle="collapse" href="#ratings" role="button" aria-expanded="false" aria-controls="ratings">
-      Ratings
-    </a>
-  </p>
-  
-  <div id="ratings" class="collapse">
-  </div>
+  <button class="btn btn-soft w-100 mb-2" data-bs-toggle="collapse" data-bs-target="#ratings" aria-expanded="false" aria-controls="ratings">Ratings</button>
+  <div id="ratings" class="collapse"></div>
 </div>
 
 <div id="details" class="tabcontent">
-    <div class="desc-text">{{novel.description | safe}}</div>
-    <button id="show" class="btn ">Show more</button>
+  <div class="desc-text">{{novel.description | safe}}</div>
+  <button id="show" class="btn btn-sm btn-soft mt-2">Show more</button>
 </div>
 
-<div id="chapters" class="tabcontent list-group bg-gray">
-  {% for chapter in chapters %}
-  <a class="list-group-item list-group-item-action" href="{% url 'chapter' id=chapter.id %}">
-    <div class="d-flex w-100 justify-content-between">
-      <h5 class="mb-1">{{chapter.title}}</h5>
-      <small class="text-body-secondary">{{chapter.date}}</small>
-    </div>
-  </a>
-  {% endfor %}
-  <a href="{% url 'chapters' id=novel.id page_nr=1 %}">More Chapters</a>
+<div id="chapters" class="tabcontent">
+  <div class="chapter-list">
+    {% for chapter in chapters %}
+    <a href="{% url 'chapter' id=chapter.id %}">
+      <h5>{{chapter.title}}</h5>
+      <small>{{chapter.date}}</small>
+    </a>
+    {% endfor %}
+  </div>
+  <a class="btn btn-soft w-100 mt-3" href="{% url 'chapters' id=novel.id page_nr=1 %}">All chapters</a>
 </div>
 <input hidden id="page" name="novel" value="{{novel.id}}" />
 
@@ -137,7 +90,7 @@
   const bookmark = document.getElementById('change');
   
   bookmark.addEventListener('click', async() => {
-    let response = await csrfFetch("/bookmark/{{novel.id}}", { method: "POST"});
+    let response = await csrfFetch("/bookmark/{{novel.id}}", { method: "POST" });
     let data = await response.json();
 
     if (data.message === 'Removed') {

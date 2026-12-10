@@ -1,6 +1,6 @@
 function Form({ onSubmit, buttonText, onChange, value }) {
   return (
-    <form onSubmit={onSubmit} style={{ border: '1px solid black', margin: '2rem' }} className="border-bottom p-3">
+    <form onSubmit={onSubmit} className="border-bottom p-3">
       <textarea className="form-control" rows="2" onChange={onChange} value={value}></textarea>
       <button type="submit" className="btn btn-primary d-flex mt-2 btn-sm">{buttonText}</button>
     </form>
@@ -10,12 +10,12 @@ function Form({ onSubmit, buttonText, onChange, value }) {
 function AddNewComment({ handleTextChange, handleSubmit, value }) {
   return (
     <div>
-      <h2 style={{ textAlign: "center" }}>Add New Comment</h2>
+      <h2>Add a comment</h2>
       <Form
         value={value}
         onChange={handleTextChange}
         onSubmit={handleSubmit}
-        buttonText="Add Comment" />
+        buttonText="Post comment" />
     </div>
   )
 }
@@ -30,11 +30,13 @@ function CommentText({ comment }) {
     </div>
   );
 }
-
+// POST a JSON body and return the parsed answer. Throws with the server's
+// message so callers can show why something failed (for example "log in first").
 function sendJson(url, body) {
-  return csrfFetch(url, {method: 'POST', body: JSON.stringify(body || {})})
+  return csrfFetch(url, { method: 'POST', body: JSON.stringify(body || {}) })
     .then(r => r.json().catch(() => ({})).then(d => {
-      if (!r.ok) throw new Error(d.error || 'Someting went wrong');
+      if (!r.ok) throw new Error(d.error || 'Something went wrong');
+      return d;
     }));
 }
 
@@ -45,26 +47,27 @@ function Comment({ userName, image, comment, date, loggedIn, likesCount, liked, 
     showReplies: false
   });
 
+  // The old code checked `user`, which was really comment.isAuthor, so only
+  // the author of a comment could like it. `loggedIn` is the real login state.
   const react = (kind) => (e) => {
     e.preventDefault();
-    if (!loggedIn) {alert('Log in to react to comments'); return}
+    if (!loggedIn) { alert('Log in to react to comments'); return; }
     sendJson(`/${kind}/${id}`).then(load).catch(err => alert(err.message));
-    };
-
+  };
   const handleLike = react('like');
   const handleDislike = react('dislike');
+
   const submitReply = (e) => {
     e.preventDefault();
-    if (!loggedIn) {alert('Log in to reply'); return}
+    if (!loggedIn) { alert('Log in to reply'); return; }
     if (s.text.trim().length === 0) return;
-    sendJson(`/reply/${id}`, { text: s.text})
+    sendJson(`/reply/${id}`, { text: s.text })
       .then(() => {
-        setS({...s, text: '', showForm: false, showReplies: true});
+        setS({ ...s, text: '', showForm: false, showReplies: true });
         load();
       })
       .catch(err => alert(err.message));
   }
-
   const showRepliesForm = e => {
     setS({ ...s, showForm: !s.showForm });
   }
@@ -73,7 +76,7 @@ function Comment({ userName, image, comment, date, loggedIn, likesCount, liked, 
     <div className="list-group-item list-group-item-action">
       <div className="d-flex w-100 justify-content-between">
         <div>
-          <a href={`/profile/${encodeURIComponent(username)}`} style={{ display: 'flex' }}>
+          <a href={`/profile/${encodeURIComponent(userName)}`} style={{ display: 'flex' }}>
             <img src={image} style={{ display: "inline-block", width: "2.1875rem", height: "2.1875rem", borderRadius: "50%", aspectRatio: "1", objectFit: "cover" }} />
             <p><strong>{userName}</strong> ⋅ <small>{date}</small></p>
           </a>

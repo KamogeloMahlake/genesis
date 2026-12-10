@@ -1,53 +1,32 @@
 {% extends "novel/layout.html" %}
 
-{% block title %}
-{{title}}
-{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 
 {% block body %}
-<div>
-  <a href="{% url 'index'%}">Genesis</a> >> <a href="{% url 'novel' id=id %}">{{name}}</a> >> <span>Chapters</span>
-</div>
-<hr>
-<div class="list-group bg-gray">
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a href="{% url 'index' %}">Home</a><span aria-hidden="true">/</span><a href="{% url 'novel' id=id %}">{{ name }}</a><span aria-hidden="true">/</span><span>Chapters</span>
+</nav>
+<div class="section-head"><h1>Chapters</h1></div>
+<div class="chapter-list">
   {% for chapter in chapters %}
     {% if is_author %}
-    <div class="list-group-item list-group-item-action" >
-      <div class="d-flex w-100 justify-content-between">
-        <a href="{% url 'chapter' id=chapter.id %}" class="mb-1">{{chapter.title}}</a>
-          <div>
-            <a href="{% url 'edit_chapter' id=chapter.id %}" style="color: blue">
-              Edit
-            </a>
-          </div>
-      </div>
+    <div class="item">
+      <a href="{% url 'chapter' id=chapter.id %}" style="border:0;padding:0;background:none">{{ chapter.title }}</a>
+      <a href="{% url 'edit_chapter' id=chapter.id %}" class="btn btn-sm btn-soft" style="min-height:36px">Edit</a>
     </div>
     {% else %}
-      <a class="list-group-item list-group-item-action" href="{% url 'chapter' id=chapter.id %}">
-        <div class="d-flex w-100 justify-content-between">
-          <h5 class="mb-1">{{chapter.title}}</h5>
-            <small class="text-body-secondary">{{chapter.date}}</small>
-        </div>
-      </a>
+    <a href="{% url 'chapter' id=chapter.id %}">
+      <h5>{{ chapter.title }}</h5>
+      <small>{{ chapter.date }}</small>
+    </a>
     {% endif %}
+  {% empty %}
+    <p class="empty">No chapters yet.</p>
   {% endfor %}
 </div>
-<nav aria-label="...">
-  <ul class="pagination justify-content-center">
-    <a href="{% url 'chapters' id=id page_nr=1 %}"><li class="page-item"><span class="page-link">First</span></li></a>
-    {% for i in num %}
-    <a href="{% url 'chapters' id=id page_nr=i%}">
-      <li class="{% if current == i%}page-item active {% else %} page-item {% endif %}">
-        <span class="page-link">{{i}}
-        </span>
-        
-      </li>
-    </a>
-    {% endfor %}
-
-    <a href="{% url 'chapters' id=id page_nr=last%}"><li class="page-item"><span class="page-link">Last</span></li></a>
-
-  </ul>
+<nav class="pager" aria-label="Pages">
+  <a href="{% url 'chapters' id=id page_nr=1 %}">First</a>
+  {% for i in num %}<a href="{% url 'chapters' id=id page_nr=i %}" {% if current == i %}class="on" aria-current="page"{% endif %}>{{ i }}</a>{% endfor %}
+  <a href="{% url 'chapters' id=id page_nr=last %}">Last</a>
 </nav>
-
 {% endblock %}

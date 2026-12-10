@@ -453,8 +453,8 @@ def index(request):
     if context is None:
         novels = _with_average(Novel.objects.all())
         context = {
-                "lastest": list(novels.order_by("-date")[:9]),
-                "popular": list(novels.order_by("-views")[:9]),
+                "lastest": [novel.serialize(request.user) for novel in novels.order_by("-date")[:9]],
+                "popular": [novel.serialize(request.user) for novel in novels.order_by("-views")[:9]],
                 "recent_chapters": list(Chapter.objects.select_related("novel").order_by("-id")[:100]),
                 }
         cache.set("home", context, 60)
@@ -464,7 +464,7 @@ def index(request):
 def novels_view(request, order, page_nr):
     if order not in NOVEL_ORDERINGS:
         raise Http404
-    paginator = paginator(_with_average(Novel.objects.all()).order_by(order), 100)
+    paginator = Paginator(_with_average(Novel.objects.all()).order_by(order), 100)
     try:
         current = paginator.page(page_nr)
     except EmptyPage:
@@ -474,7 +474,7 @@ def novels_view(request, order, page_nr):
             request,
             "novel/novels.html",
             {
-                "novels": current.object_list,
+                "novels": [novel.serialize(request.user) for novel in current.object_list],
                 "num": [i for i in range(1, paginator.num_pages + 1) if abs(i - page_nr) < 5],
                 "last": paginator.num_pages,
                 "title": f"Novels | Page {page_nr}",
@@ -542,7 +542,7 @@ def chapters_view(request, id, page_nr):
        return HttpResponseRedirect(reverse("novel"), kwargs={"id": id})
    return render(
            request, 
-           "novels/chapters.html",
+           "novel/chapters.html",
             {
                 "title": f"{novel.title} | Page {page_nr}",
                 "chapters": [chapter.serialize() for chapter in current.object_list],
@@ -565,8 +565,9 @@ def novel(request, id):
     if request.user.is_authenticated:
         saved = Bookmark.objects.filter(user=request.user, novel=novel)
         has_bookmark = saved.filter(chapter=None).exists()
-        latest = saved.filter(chapter__isnull=False).order_by("-id").first
+        latest = saved.filter(chapter__isnull=False).order_by("-id").first()
         last_chapter = latest.chapter_id if latest else None
+        
     return render(
             request,
             "novel/novel.html",

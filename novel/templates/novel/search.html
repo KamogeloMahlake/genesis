@@ -1,41 +1,15 @@
 {% extends "novel/layout.html" %}
-{% load math_extras %}
 
-{% block title %}
-  Search: "{{query}}"
-{% endblock %}
-
+{% block title %}Search: "{{ query }}"{% endblock %}
 
 {% block body %}
-<div>
-  {% for novel in novels %}
-      <a class="mb-2" style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-        <img src="{{novel.image}}" style="display: inline-block; width: 4rem; height: 4rem; aspect-ratio: 1; object-fit: cover;" />
-        <div>
-          <h6>{{novel.title}}</h6>
-          <div>
-            {% for on in novel.average_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
-          </div>
-        </div>
-      </a>
-  {% endfor %}
+<div class="section-head"><h1>Results for “{{ query }}”</h1></div>
+<div class="shelf">
+  {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels match that search. Try a different word.</p>{% endfor %}
 </div>
-<nav aria-label="...">
-  <ul class="pagination justify-content-center">
-    <a href="{% url 'search' page_nr=1 %}?q={{ query|urlencode }}"><li class="page-item"><span class="page-link">First</span></li></a>
-    
-    {% for i in num %}
-    <a href="{% url 'search' page_nr=i%}?q={{ query|urlencode }}">
-      <li class="{% if current == i%}page-item active {% else %} page-item {% endif %}">
-        <span class="page-link">{{i}}
-        </span>
-        
-      </li>
-    </a>
-    {% endfor %}
-
-    <a href="{% url 'search' page_nr=last%}?q={{ query|urlencode}}"><li class="page-item"><span class="page-link">Last</span></li></a>
-
-  </ul>
+<nav class="pager" aria-label="Pages">
+  <a href="{% url 'search' page_nr=1 %}?q={{ query|urlencode }}">First</a>
+  {% for i in num %}<a href="{% url 'search' page_nr=i %}?q={{ query|urlencode }}" {% if current == i %}class="on" aria-current="page"{% endif %}>{{ i }}</a>{% endfor %}
+  <a href="{% url 'search' page_nr=last %}?q={{ query|urlencode }}">Last</a>
 </nav>
 {% endblock %}

@@ -1,30 +1,31 @@
 {% extends "novel/layout.html" %}
 
+{% block title %}Genesis | Register{% endblock %}
+
 {% block body %}
-
-    <h2>Register</h2>
-
-    {% if message %}
-        <div>{{ message }}</div>
-    {% endif %}
-
-    <form action="{% url 'register' %}" method="post">
-        {% csrf_token %}
-        <div class="form-group">
-            <input class="form-control" autofocus type="text" name="username" placeholder="Username">
-        </div>
-        <div class="form-group">
-            <input class="form-control" type="email" name="email" placeholder="Email Address">
-        </div>
-        <div class="form-group">
-            <input class="form-control" type="password" name="password" placeholder="Password">
-        </div>
-        <div class="form-group">
-            <input class="form-control" type="password" name="confirmation" placeholder="Confirm Password">
-        </div>
-        <input class="btn btn-primary" type="submit" value="Register">
-    </form>
-
-    Already have an account? <a href="{% url 'login' %}">Log In here.</a>
-
+<div class="form-card">
+  <h1 class="auth-title">Create your account</h1>
+  {% if message %}<div class="form-error" role="alert">{{ message }}</div>{% endif %}
+  <form action="{% url 'register' %}" method="post">
+    {% csrf_token %}
+    <div>
+      <label for="reg-username">Username</label>
+      <input id="reg-username" class="form-control" autofocus type="text" name="username" autocomplete="username">
+    </div>
+    <div>
+      <label for="reg-email">Email address</label>
+      <input id="reg-email" class="form-control" type="email" name="email" autocomplete="email">
+    </div>
+    <div>
+      <label for="reg-password">Password</label>
+      <input id="reg-password" class="form-control" type="password" name="password" autocomplete="new-password">
+    </div>
+    <div>
+      <label for="reg-confirm">Confirm password</label>
+      <input id="reg-confirm" class="form-control" type="password" name="confirmation" autocomplete="new-password">
+    </div>
+    <button class="btn btn-primary w-100" type="submit">Create account</button>
+  </form>
+  <p class="auth-alt">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+</div>
 {% endblock %}

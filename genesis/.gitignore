@@ -1,0 +1,10 @@
+.env
+novels_databases/
+media/
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+env/
+.venv/
+ebooks/

@@ -1,22 +1,16 @@
 {% extends "novel/layout.html" %}
 
 {% block title %}
-  Genesis | {% if edit %}Edit {% else %}Create{% endif %} Novel
+  Genesis | {% if edit %}Edit{% else %}Create{% endif %} novel
 {% endblock %}
 {% block body %}
-<div>
-  {{errors}}
-</div>
-{% if edit %}
-  <h1><strong>Edit Novel</strong></h1>
-{% else %}
-<h1><strong>Create a New Novel</strong></h1>
-{% endif %}
-<div>
-  <form method="POST" enctype="multipart/form-data" style="margin-top: 1rem;">
+<div class="form-card">
+  <h1 class="auth-title">{% if edit %}Edit novel{% else %}Create a new novel{% endif %}</h1>
+  {% if errors %}<div class="form-error" role="alert">{{ errors }}</div>{% endif %}
+  <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
-    {{ form }}
-    <button type="submit" class="btn btn-primary" style="border-radius: 15px; margin-top: 1rem;">{% if edit %}Update Novel{% else %}Create Novel{% endif %}</button>
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary w-100">{% if edit %}Update novel{% else %}Create novel{% endif %}</button>
   </form>
 </div>
 {% endblock %}

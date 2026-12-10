@@ -1,32 +1,22 @@
 {% extends "novel/layout.html" %}
 
 {% block title %}
-  Genesis | {% if edit %}Edit {% else %}Create{% endif %} Chapter
+  Genesis | {% if edit %}Edit{% else %}Create{% endif %} chapter
 {% endblock %}
 {% block body %}
-
-<div style="display: flex; justify-content: space-between;">
-  <p style="color: red">
-      {{errors}}
-  </p>
-  {% if edit %}
-  <form method="post" action="{% url 'delete' view='chapter' id=id %}" onsubmit="return confirm('Delete this chapter?');">
+<div class="form-card">
+  <h1 class="auth-title">{% if edit %}Edit chapter{% else %}Create a new chapter{% endif %}</h1>
+  {% if errors %}<div class="form-error" role="alert">{{ errors }}</div>{% endif %}
+  <form method="POST" enctype="multipart/form-data">
     {% csrf_token %}
-    <button type="submit" class="btn btn-danger">Delete</button>
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary w-100">{% if edit %}Update{% else %}Create{% endif %} chapter</button>
+  </form>
+  {% if edit %}
+  <form method="post" action="{% url 'delete' view='chapter' id=id %}" onsubmit="return confirm('Delete this chapter?');" class="mt-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger w-100">Delete chapter</button>
   </form>
   {% endif %}
-</div>
-
-{% if edit %}
-  <h1><strong>Edit Chapter</strong></h1>
-{% else %}
-<h1><strong>Create a New Chapter</strong></h1>
-{% endif %}
-<div>
-  <form method="POST" enctype="multipart/form-data" style="margin-top: 1rem;">
-    {% csrf_token %}
-    {{ form }}
-    <button type="submit" class="btn btn-primary" style="border-radius: 15px; margin-top: 1rem;">{% if edit %}Update{% else %}Create{% endif %} Chapter</button>
-  </form>
 </div>
 {% endblock %}

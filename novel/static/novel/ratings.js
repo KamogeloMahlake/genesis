@@ -27,7 +27,7 @@ function Card({ratings, id, set, state}) {
                     <RatingField name="Characters" score={ratings.characters}/>
                 </div>
                 <div style={{display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center'}}>
-                    <h3 style={{fontSize: '5rem'}}>
+                    <h3 style={{fontSize: '3rem'}}>
                         {ratings.average}
                     </h3>
                     <small>{ratings.count} ratings</small>
@@ -77,7 +77,7 @@ function FormRating({id, set, state}) {
     const submit = e => {
         e.preventDefault();
         csrfFetch(`/rating/${id}`, {
-            method: 'POST', 
+            method: 'POST',
             body: JSON.stringify({
                 story: Number(s.story),
                 characters: Number(s.characters),
@@ -85,11 +85,13 @@ function FormRating({id, set, state}) {
                 writing: Number(s.writing)
             })
         })
-        .then(r => r.json().then(d => 
-          if (!r.ok) throw new Error(d.error || 'Could not save your rating');
-          set({...state, ratings: d});
-    }))
+        .then(r => r.json().then(d => {
+            // Show the server's reason (not logged in, already rated, ...) instead of failing silently.
+            if (!r.ok) throw new Error(d.error || 'Could not save your rating');
+            set({ ...state, ratings: d });
+        }))
         .catch(err => alert(err.message))
+            
 }
     const click = e => {
         setS({
@@ -115,7 +117,7 @@ function FormRating({id, set, state}) {
                     <label htmlFor="id_writing">Writing Rating(Out of Ten) (Required):</label>
                     <input type="number" name="writing" className="form-control" min="1" max="10" required={true} id="id_writing" value={s.writing} onChange={writing}/>
                 </div>
-                < div>
+                <div>
                     <label htmlFor="id_characters">Characters Rating(Out of Ten) (Required):</label>
                     <input type="number" name="characters" className="form-control" min="1" max="10" required={true} id="id_characters" value={s.characters} onChange={characters}/>
                 </div>

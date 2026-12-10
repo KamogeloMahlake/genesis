@@ -1,40 +1,19 @@
 {% extends "novel/layout.html" %}
-{% load static %}
-{% load math_extras %}
 
-{% block title %}
-{{title}}
-{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 
 {% block body %}
-<div>
-  {% for novel in novels %}
-      <a class="mb-2" style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-        <img src="{% if novel.novel_image %}{{ novel.novel_image.url }}{% else %}/media/placeholder.png{% endif %}" class="images" />
-        <div>
-          <h6>{{novel.title}}</h6>
-          <div>
-             {% for on in novel.avg_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
-          </div>
-        </div>
-      </a>
-  {% endfor %}
+<div class="section-head"><h1>Novels</h1></div>
+<div class="chips" aria-label="Sort novels">
+  <a class="chip {% if order == '-id' %}on{% endif %}" href="{% url 'novels' order='-id' page_nr=1 %}">Newest</a>
+  <a class="chip {% if order == '-views' %}on{% endif %}" href="{% url 'novels' order='-views' page_nr=1 %}">Most read</a>
 </div>
-<nav aria-label="...">
-  <ul class="pagination justify-content-center">
-    <a href="{% url 'novels' order=order page_nr=1 %}"><li class="page-item"><span class="page-link">First</span></li></a>
-    {% for i in num %}
-    <a href="{% url 'novels' order=order page_nr=i%}">
-      <li class="{% if current == i%}page-item active {% else %} page-item {% endif %}">
-        <span class="page-link">{{i}}
-        </span>
-        
-      </li>
-    </a>
-    {% endfor %}
-
-    <a href="{% url 'novels' order=order page_nr=last%}"><li class="page-item"><span class="page-link">Last</span></li></a>
-
-  </ul>
+<div class="shelf">
+  {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels yet.</p>{% endfor %}
+</div>
+<nav class="pager" aria-label="Pages">
+  <a href="{% url 'novels' order=order page_nr=1 %}">First</a>
+  {% for i in num %}<a href="{% url 'novels' order=order page_nr=i %}" {% if current == i %}class="on" aria-current="page"{% endif %}>{{ i }}</a>{% endfor %}
+  <a href="{% url 'novels' order=order page_nr=last %}">Last</a>
 </nav>
 {% endblock %}

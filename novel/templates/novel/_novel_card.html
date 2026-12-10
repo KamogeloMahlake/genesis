@@ -1,0 +1,12 @@
+{% load math_extras %}
+<a class="card-novel" href="{% url 'novel' id=novel.id %}">
+  <span class="card-novel__frame">
+    <img class="card-novel__cover" loading="lazy" alt="" src="{% if novel.novel_image %}{{ novel.novel_image.url }}{% elif novel.image %}{{ novel.image }}{% else %}/media/placeholder.png{% endif %}" />
+    <h3 class="card-novel__title">{{ novel.title }}</h3>
+  </span>
+  <span class="card-novel__meta">
+    {% with s=novel.avg_rating|default:novel.average_rating|score %}
+      {% if s %}<span class="rate"><i class="fa fa-star checked" aria-hidden="true"></i>{{ s }}<span class="visually-hidden"> out of 10</span></span>{% else %}<span class="rate text-secondary">New</span>{% endif %}
+    {% endwith %}
+  </span>
+</a>

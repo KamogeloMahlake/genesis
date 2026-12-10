@@ -1,4 +1,5 @@
 {% extends "novel/layout.html" %}
+{% load math_extras %}
 {% load static %}
 
 {% block title %}
@@ -6,122 +7,48 @@
 {% endblock %}
 
 {% block body %}
-<div>
-  <a href="{% url 'index'%}">Genesis</a> >> <span>{{profile_user.username}}</span>
+<div class="profile-head">
+  <img src="{{profile_user.image}}" alt="" />
+  <h1>{{profile_user.username}}</h1>
+  <p class="text-secondary small">Member since {{profile_user.date_joined}}</p>
 </div>
-<hr>
-
-<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-  <div style="display: flex; flex-direction: column; justify-content: center; align-items: center;">
-    <img src="{{profile_user.image}}" style="width: 7.5rem; height: 7.5rem; border-radius: 50%; aspect-ratio: 1; object-fit: cover;" />
-    <h1>{{profile_user.username}}</h1>
-  </div>
-  <div>
-  </div>
-</div>
-<div style="display: flex;  justify-content: space-between; align-items: center;">
-  <div style="display: flex; flex-direction: column;  justify-content: space-between; align-items: center;">
-    <p>Member since</p> <p><strong>{{profile_user.date_joined}}</strong></p>
-  </div>
-  <div style="display: flex; flex-direction: column; justify-content: space-between; align-items: center;">
-    <p>Comments</p> <p><strong>{{profile_user.comments|length}}</strong></p>
-  </div>
+<div class="facts" style="max-width: 28rem; margin-inline: auto;">
+  <div class="fact"><small>Comments</small><b>{{profile_user.comments|length}}</b></div>
+  <div class="fact"><small>Novels</small><b>{{novels|length}}</b></div>
 </div>
 
-<div class="tab">
+<div class="tab" role="tablist">
   <button class="tablinks" onclick="openCity(event, 'overview')" id="defaultOpen">Overview</button>
   <button class="tablinks" onclick="openCity(event, 'novels')">Novels</button>
   <button class="tablinks" onclick="openCity(event, 'comments')">Comments ({{profile_user.comments_count}})</button>
-  
 </div>
 
 <div id="overview" class="tabcontent">
-  <div>
-    <div>
-      <h3><strong>Personal Information</strong></h3>
-      <hr>
-      <div style="display: flex; justify-content: space-between;">
-        <p>Last Active:</p>
-        <p>{{profile_user.last_login}}</p>
-        <p></p>        
-      </div>
-      <div style="display: flex; justify-content: space-between;">
-        <p>Birthday:</p>
-        <p>{{profile_user.birthday}}</p>
-        <p></p>        
-      </div>
-      <div style="display: flex; justify-content: space-between;">
-        <p>Gender:</p>
-        <p>{{profile_user.gender}}</p>
-        <p></p>        
-      </div>
-      <div style="display: flex; justify-content: space-between;">
-        <p>Location:</p>
-        <p>{{profile_user.location}}</p>
-        <p></p>        
-      </div>
+  <div class="section-head"><h2>About</h2></div>
+  <div class="panel"><p>{{profile_user.about|default:"Nothing here yet."}}</p></div>
 
+  <div class="section-head"><h2>Personal information</h2></div>
+  <div class="panel">
+    <div class="kv"><span>Last active</span><span>{{profile_user.last_login}}</span></div>
+    <div class="kv"><span>Birthday</span><span>{{profile_user.birthday}}</span></div>
+    <div class="kv"><span>Gender</span><span>{{profile_user.gender}}</span></div>
+    <div class="kv"><span>Location</span><span>{{profile_user.location}}</span></div>
+  </div>
 
-    </div>
-
-    <div>
-      <h3><strong>About</strong></h3>
-      <hr>
-      <p>
-        {{profile_user.about}}
-      </p>
-
-    </div>
-    
-    <div>
-      <h3><strong>Author Information</strong></h3>
-      <hr>
-      <table class="table table-borderless">
-        <tbody>
-          <tr>
-            <td>Series:</td>
-            <td>{{novels|length}}</td>
-            <td></td>
-          </tr>
-          <tr>
-            <td>Total Pageviews:</td>
-            <td>{{profile_user.total_views}}</td>
-            <td></td>
-          </tr>
-          <tr>
-            <td>Total Series Comments:</td>
-            <td>{{profile_user.novel_comments}}</td>
-            <td></td>
-          </tr>
-
-          <tr>
-            <td>Series Followers:</td>
-            <td></td>
-            <td></td>
-          </tr>
-        </tbody>
-      </table>
-      
-    </div>
+  <div class="section-head"><h2>Author information</h2></div>
+  <div class="panel">
+    <div class="kv"><span>Series</span><span>{{novels|length}}</span></div>
+    <div class="kv"><span>Total pageviews</span><span>{{profile_user.total_views}}</span></div>
+    <div class="kv"><span>Total series comments</span><span>{{profile_user.novel_comments}}</span></div>
   </div>
 </div>
 
 <div id="novels" class="tabcontent">
-    {% for novel in novels %}
-    <a style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-      <img src="{{novel.image}}" style="display: inline-block; width: 4rem; height: 4rem; aspect-ratio: 1; object-fit: cover;" />
-      <div>
-        <h6>{{novel.title}}</h6>
-        <div>
-          {% for on in novel.average_rating|stars%}
-            <span class="fa fa-star{% if on %}checked {% endif %}"></span>
-          {% endfor %}
-        </div>
-      </div>
-    </a>
-    {% empty %}
-      {{profile_user.username}} hasn't written anything
+  <div class="shelf">
+    {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}
+      <p class="empty" style="grid-column: 1 / -1">{{profile_user.username}} hasn't written anything.</p>
     {% endfor %}
+  </div>
 </div>
 
 <div id="comments" class="tabcontent list-group ">
@@ -130,12 +57,12 @@
 
     <div class="d-flex w-100 justify-content-between">
       {% if comment.novel %}
-      <a href="{% url 'chapter' id=comment.novel.id %}">
+      <a href="{% url 'novel' id=comment.novel.id %}">
         <h5 class="mb-1">{{comment.novel.novel}}</h5>
       </a>
       {% endif %}
       {% if comment.chapter %}
-      <a href="{% url 'novel' id=comment.chapter.id %}">
+      <a href="{% url 'chapter' id=comment.chapter.id %}">
         <h5 class="mb-1">
           {{comment.chapter.novel}}: 
           <strong>{{comment.chapter.chapter}}</strong>
@@ -146,7 +73,7 @@
         <form method="post" action="{% url 'delete_comment' id=comment.id %}" onsubmit="return confirm('Delete this comment?');">
           {% csrf_token %}
           <button type="submit" class="btn btn-link p-0" style="color: red"><small>Delete</small></button>
-+       </form>
+        </form>
       {% else %}
         <small>{{comment.date}}</small>
       {% endif %}

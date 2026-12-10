@@ -1,62 +1,36 @@
 {% extends "novel/layout.html" %}
-{% load math_extras %}
 
-{% block title %}
-  Genesis | Home
-{% endblock %}
-
+{% block title %}Genesis | Home{% endblock %}
 
 {% block body %}
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between;">
-  <div id="lastest">
-    <h3>Lastest: </h3>
-    <div>
-    {% for novel in lastest %}
-      <a class="mb-2" style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-        <img src="{% if novel.novel_image %}{{ novel.novel_image.url }}{% else %}/media/placeholder.png{% endif %}" class="images" />
-        <div>
-          <h6>{{novel.title}}</h6>
-          <div>
-          {% for on in novel.avg_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
-          </div>
-        </div>
-      </a>
-
-    {% endfor %}
-    </div>
-  </div>
-  <div id="popular">
-    <h3>Popular: </h3>
-    <div >
-    {% for novel in popular %}
-      <a class="mb-2" style="display: flex; font-size: 0.8rem" href="{% url 'novel' id=novel.id %}">
-        <img src="{% if novel.novel_image %}{{ novel.novel_image.url }}{% else %}/media/placeholder.png{% endif %}" class="images" />
-        <div>
-          <h6>{{novel.title}}</h6>
-          <div> 
-          {% for on in novel.avg_rating|stars %}<span class="fa fa-star{% if on %} checked{% endif %}"></span>{% endfor %}
-          </div>
-        </div>
-      </a>
-
-    {% endfor %}
-    </div>
-  </div>
-</div>
-
-<div>
+<div class="home-grid">
   <div>
-    <h3 style="text-align: center;">Recent Chapters</h3>
-    <hr>
+    <div class="section-head"><h2>Popular now</h2><a href="{% url 'novels' order='-views' page_nr=1 %}">See all</a></div>
+    <div class="rail">
+      {% for novel in popular %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels yet.</p>{% endfor %}
+    </div>
+
+    <div class="section-head"><h2>New novels</h2><a href="{% url 'novels' order='-id' page_nr=1 %}">See all</a></div>
+    <div class="rail">
+      {% for novel in lastest %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels yet.</p>{% endfor %}
+    </div>
   </div>
-  {% for chapter in recent_chapters %}
-    <a style="display: flex; font-size: 0.8rem" href="{% url 'chapter' id=chapter.id %}">
-      <img src="{% if chapter.novel.novel_image %}{{chapter.novel.novel_image.url}}{% else %}/media/placeholder.png{% endif%}" style="display: inline-block; width: 2.1875rem; height: 2.1875rem; border-radius: 50%; aspect-ratio: 1; object-fit: cover;" />
-      <div>
-        <h6>{{chapter.novel.title}}</h6>
-        <p>{{chapter.title}}</p>
-      </div>
-    </a>
-  {% endfor %}
+
+  <aside>
+    <div class="section-head"><h2>Latest chapters</h2></div>
+    <div class="rows">
+      {% for chapter in recent_chapters|slice:":20" %}
+      <a class="row-card" href="{% url 'chapter' id=chapter.id %}">
+        <img class="row-card__cover" loading="lazy" alt="" src="{% if chapter.novel.novel_image %}{{ chapter.novel.novel_image.url }}{% else %}/media/placeholder.png{% endif %}" />
+        <div class="row-card__body">
+          <div class="row-card__title">{{ chapter.novel.title }}</div>
+          <div class="row-card__sub">{{ chapter.title }}</div>
+        </div>
+      </a>
+      {% empty %}
+      <p class="empty">No chapters yet.</p>
+      {% endfor %}
+    </div>
+  </aside>
 </div>
 {% endblock %}
