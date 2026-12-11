@@ -1,5 +1,17 @@
 from django.contrib import admin
-from novel.models import Bookmark, Chapter, Comment, Genre, Novel, Rating, Tag, User
+
+from novel.models import (
+    Bookmark,
+    Chapter,
+    Comment,
+    Follow,
+    Genre,
+    Notification,
+    Novel,
+    Rating,
+    Tag,
+    User,
+)
 
 
 class UserAdmin(admin.ModelAdmin):
@@ -24,14 +36,11 @@ class NovelAdmin(admin.ModelAdmin):
 
 
 class ChapterAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "title",
-        "display_novel",
-        "num",
-    )
-    list_select_related = ("novel",)
-    search_fields = ("title", )
+    list_display = ("id", "title", "display_novel", "num", "is_draft", "publish_at")
+    list_filter = ("is_draft",)
+    list_select_related = ("novel",)  # display_novel reads the novel on every row
+    search_fields = ("title",)
+
 
 class BookmarkAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "novel", "chapter")
@@ -41,8 +50,10 @@ class BookmarkAdmin(admin.ModelAdmin):
 admin.site.register(User, UserAdmin)
 admin.site.register(Novel, NovelAdmin)
 admin.site.register(Chapter, ChapterAdmin)
+admin.site.register(Bookmark, BookmarkAdmin)
 admin.site.register(Genre)
 admin.site.register(Comment)
 admin.site.register(Tag)
 admin.site.register(Rating)
-admin.site.register(Bookmark, BookmarkAdmin)
+admin.site.register(Follow)
+admin.site.register(Notification)

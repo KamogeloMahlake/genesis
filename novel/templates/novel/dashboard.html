@@ -1,0 +1,48 @@
+{% extends "novel/layout.html" %}
+
+{% block title %}Genesis | Author dashboard{% endblock %}
+
+{% block body %}
+<div class="section-head">
+  <h1>Author dashboard</h1>
+  <a href="{% url 'create_novel' %}">New novel</a>
+</div>
+
+<div class="facts">
+  <div class="fact"><small>Chapter views</small><b>{{ total_views }}</b></div>
+  <div class="fact"><small>Saved by readers</small><b>{{ total_saves }}</b></div>
+  <div class="fact"><small>Followers</small><b>{{ followers }}</b></div>
+  <div class="fact"><small>Drafts / scheduled</small><b>{{ drafts }} / {{ scheduled }}</b></div>
+</div>
+
+<div class="section-head"><h2>Your novels</h2></div>
+<div class="rows">
+  {% for n in novels %}
+  <div class="panel">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+      <a href="{% url 'novel' id=n.id %}"><h3>{{ n.title }}</h3></a>
+      <a class="btn btn-sm btn-soft" href="{% url 'create_chapter' id=n.id %}">Add chapter</a>
+    </div>
+    <div class="kv"><span>Chapters</span><span>{{ n.chapter_count }}</span></div>
+    <div class="kv"><span>Chapter views</span><span>{{ n.chapter_views|default:0 }}</span></div>
+    <div class="kv"><span>Saved by</span><span>{{ n.saves }}</span></div>
+    <div class="kv"><span>Comments</span><span>{{ n.comment_count }}</span></div>
+    <div class="kv"><span>Rating</span><span>{% if n.rating %}{{ n.rating|floatformat:1 }} / 10 ({{ n.rating_count }}){% else %}Not rated yet{% endif %}</span></div>
+  </div>
+  {% empty %}
+  <div class="empty">
+    <h3>You haven't written a novel yet</h3>
+    <a class="btn btn-primary mt-2" href="{% url 'create_novel' %}">Create your first novel</a>
+  </div>
+  {% endfor %}
+</div>
+
+{% if top_chapters %}
+<div class="section-head"><h2>Most read chapters</h2></div>
+<div class="chapter-list">
+  {% for c in top_chapters %}
+  <a href="{% url 'chapter' id=c.id %}"><h5>{{ c.novel.title }}: {{ c.title }}</h5><small>{{ c.views }} views</small></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

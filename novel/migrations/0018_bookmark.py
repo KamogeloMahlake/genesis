@@ -6,22 +6,46 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('novel', '0017_novel_ao3_id'),
+        ("novel", "0017_novel_ao3_id"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Bookmark',
+            name="Bookmark",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('chapter', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='novel.chapter')),
-                ('novel', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='novel.novel')),
-                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='chapter_bookmarks', to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "chapter",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="novel.chapter"
+                    ),
+                ),
+                (
+                    "novel",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="novel.novel"
+                    ),
+                ),
+                (
+                    "user",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="chapter_bookmarks",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'unique_together': {('user', 'chapter'), ('user', 'novel')},
+                "unique_together": {("user", "chapter"), ("user", "novel")},
             },
         ),
     ]

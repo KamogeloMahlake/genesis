@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0006_user_about_user_date_of_birth_user_followers_and_more"),
     ]

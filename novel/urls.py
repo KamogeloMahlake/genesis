@@ -1,4 +1,5 @@
 from django.urls import path
+
 from . import views
 
 urlpatterns = [
@@ -36,5 +37,14 @@ urlpatterns = [
         "last_read/<int:novel_id>/<int:chapter_id>", views.last_read, name="last_read"
     ),
     path("epub/<int:id>", views.download_epub, name="epub"),
-    path("accounts/login/", views.login_view, name="accounts")
+    path("follow/<str:username>", views.follow, name="follow"),
+    path("notifications", views.notifications, name="notifications"),
+    path("notifications/clear", views.clear_notifications, name="clear_notifications"),
+    path("history", views.history, name="history"),
+    path("history/clear", views.clear_history, name="clear_history"),
+    path("dashboard", views.dashboard, name="dashboard"),
+    path("reader_settings", views.reader_settings, name="reader_settings"),
+    path("manifest.webmanifest", views.manifest, name="manifest"),
+    path("sw.js", views.service_worker, name="service_worker"),
+    path("offline", views.offline, name="offline"),
 ]

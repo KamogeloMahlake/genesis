@@ -5,7 +5,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0002_novel_image_alter_chapter_title_alter_novel_creator_and_more"),
     ]

@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0008_alter_chapter_date_alter_comment_date_and_more"),
     ]

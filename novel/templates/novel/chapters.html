@@ -11,7 +11,7 @@
   {% for chapter in chapters %}
     {% if is_author %}
     <div class="item">
-      <a href="{% url 'chapter' id=chapter.id %}" style="border:0;padding:0;background:none">{{ chapter.title }}</a>
+      <a href="{% url 'chapter' id=chapter.id %}" style="border:0;padding:0;background:none">{{ chapter.title }}{% if chapter.status == 'draft' %} <span class="badge-status">Draft</span>{% elif chapter.status == 'scheduled' %} <span class="badge-status">Scheduled {{ chapter.publish_at|date:"M j, H:i" }} UTC</span>{% endif %}</a>
       <a href="{% url 'edit_chapter' id=chapter.id %}" class="btn btn-sm btn-soft" style="min-height:36px">Edit</a>
     </div>
     {% else %}

@@ -10,7 +10,13 @@
 <div class="profile-head">
   <img src="{{profile_user.image}}" alt="" />
   <h1>{{profile_user.username}}</h1>
-  <p class="text-secondary small">Member since {{profile_user.date_joined}}</p>
+  <p class="text-secondary small">Member since {{profile_user.date_joined}} &middot; {{ followers_count }} follower{{ followers_count|pluralize }}</p>
+  {% if user.is_authenticated and not is_own_profile %}
+  <form method="post" action="{% url 'follow' username=profile_user.username %}">
+    {% csrf_token %}
+    <button type="submit" class="btn {% if is_following %}btn-soft{% else %}btn-primary{% endif %}">{% if is_following %}Following{% else %}Follow author{% endif %}</button>
+  </form>
+  {% endif %}
 </div>
 <div class="facts" style="max-width: 28rem; margin-inline: auto;">
   <div class="fact"><small>Comments</small><b>{{profile_user.comments|length}}</b></div>

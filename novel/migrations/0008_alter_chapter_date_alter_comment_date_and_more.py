@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0007_rename_rating_rating_average_rating_and_more"),
     ]

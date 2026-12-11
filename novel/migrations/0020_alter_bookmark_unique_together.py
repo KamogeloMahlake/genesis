@@ -4,14 +4,13 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('novel', '0019_alter_chapter_options_alter_novel_options_and_more'),
+        ("novel", "0019_alter_chapter_options_alter_novel_options_and_more"),
     ]
 
     operations = [
         migrations.AlterUniqueTogether(
-            name='bookmark',
+            name="bookmark",
             unique_together=set(),
         ),
     ]

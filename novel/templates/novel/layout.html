@@ -6,13 +6,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#14141f">
     <title>{% block title %}Genesis{% endblock %}</title>
+    <script>
+      // Theme: "dark" (default), "light" or "auto" (follow the device). Set before paint to avoid a flash.
+      (function () {
+        var pref = "dark";
+        try { pref = localStorage.getItem("genesis.theme") || "dark"; } catch (e) {}
+        var mq = window.matchMedia("(prefers-color-scheme: dark)");
+        function apply() {
+          var theme = pref === "auto" ? (mq.matches ? "dark" : "light") : pref;
+          document.documentElement.setAttribute("data-theme", theme);
+          document.documentElement.setAttribute("data-bs-theme", theme);
+        }
+        apply();
+        if (mq.addEventListener) mq.addEventListener("change", apply);
+        window.__applyTheme = function (next) { pref = next; apply(); };
+      })();
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
     <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.8.1/css/all.css" integrity="sha384-50oBUHEmvpQ+1lW4y57PTFmhCaXp0ML5d60M1M7uH2+nqUivzIebhndOJK28anvf" crossorigin="anonymous" />
+    <link rel="manifest" href="{% url 'manifest' %}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'novel/icons/icon-192.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'novel/icons/apple-touch-icon.png' %}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Genesis">
+    {% block meta %}{% endblock %}
     <link href="{% static 'novel/styles.css' %}" rel="stylesheet">
     {% block style %}{% endblock %}
   </head>
 
-  <body>
+  <body class="{% block bodyclass %}{% endblock %}">
     {% with nav_here=request.resolver_match.url_name %}
     <header class="site-header">
       <div class="site-header__inner">
@@ -32,6 +54,14 @@
           <div id="search"></div>
         </form>
 
+        <div class="header-actions">
+          {% if user.is_authenticated %}
+          <a class="icon-btn" href="{% url 'notifications' %}" aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+            <i class="fa fa-bell" aria-hidden="true"></i>
+            {% if unread_notifications %}<span class="badge-dot">{% if unread_notifications > 9 %}9+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}
+          </a>
+          {% endif %}
+          <button type="button" class="icon-btn" id="theme-toggle" aria-label="Change theme"><i class="fa fa-moon" aria-hidden="true"></i></button>
         <div class="dropdown avatar-btn">
           <a class="d-flex align-items-center gap-2 dropdown-toggle text-decoration-none" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false" aria-label="Account menu">
             <img class="avatar" src="{% if user.is_authenticated and user.user_image %}{{ user.user_image.url }}{% else %}/media/avatarnew.png{% endif %}" alt="" />
@@ -42,6 +72,9 @@
               <li><a class="dropdown-item" href="{% url 'profile' username=user.username %}">Profile</a></li>
               <li><a class="dropdown-item" href="{% url 'edit_profile' %}">Edit profile</a></li>
               <li><a class="dropdown-item" href="{% url 'bookmarks' %}">Bookmarks</a></li>
+              <li><a class="dropdown-item" href="{% url 'history' %}">Reading history</a></li>
+              <li><a class="dropdown-item" href="{% url 'notifications' %}">Notifications</a></li>
+              <li><a class="dropdown-item" href="{% url 'dashboard' %}">Author dashboard</a></li>
               <li><a class="dropdown-item" href="{% url 'create_novel' %}">Create novel</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item" href="{% url 'logout' %}">Log out</a></li>
@@ -50,6 +83,7 @@
               <li><a class="dropdown-item" href="{% url 'register' %}">Register</a></li>
             {% endif %}
           </ul>
+        </div>
         </div>
       </div>
     </header>
@@ -72,6 +106,37 @@
     {% endwith %}
 
     <script src="{% static 'novel/common.js' %}"></script>
+    <script>
+      (function () {
+        var button = document.getElementById("theme-toggle");
+        var order = ["dark", "light", "auto"];
+        var icons = { dark: "fa-moon", light: "fa-sun", auto: "fa-adjust" };
+        var labels = { dark: "Dark theme", light: "Light theme", auto: "Theme follows your device" };
+        function current() { try { return localStorage.getItem("genesis.theme") || "dark"; } catch (e) { return "dark"; } }
+        function paint(pref) {
+          button.firstElementChild.className = "fa " + icons[pref];
+          button.setAttribute("aria-label", labels[pref] + ". Press to change.");
+          button.title = labels[pref];
+        }
+        paint(current());
+        button.addEventListener("click", function () {
+          var next = order[(order.indexOf(current()) + 1) % order.length];
+          try { localStorage.setItem("genesis.theme", next); } catch (e) {}
+          window.__applyTheme(next);
+          paint(next);
+        });
+      })();
+    </script>
+    <script>
+      // Offline support + installable app. Failing to register is harmless.
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("{% url 'service_worker' %}", { scope: "/" }).catch(() => {}));
+        // On log out, forget saved chapters so the next person on this device can't open them.
+        document.querySelectorAll('a[href="{% url 'logout' %}"]').forEach(link => link.addEventListener("click", () => {
+          if (navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage("clear-pages");
+        }));
+      }
+    </script>
     <script>
       const input = document.getElementById('search-input');
       const searchList = document.getElementById('search');

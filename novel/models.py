@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Avg, Max, Q, Sum
+from django.utils import timezone
+
 
 class User(AbstractUser):
     user_image = models.ImageField(upload_to="user-images/", null=True, blank=True)
@@ -9,6 +11,7 @@ class User(AbstractUser):
     date_of_birth = models.DateField(blank=True, null=True)
     location = models.CharField(max_length=100, blank=True, null=True)
     about = models.TextField(blank=True, null=True)
+    reader_settings = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.username
@@ -31,7 +34,10 @@ class User(AbstractUser):
             "location": self.location if self.location else "--",
             "about": self.about,
             "novel_comments": Comment.objects.filter(novel__user=self).count(),
-            "total_views": Chapter.objects.filter(novel__user=self).aggregate(total=Sum("views"))["total"] or 0,
+            "total_views": Chapter.objects.filter(novel__user=self).aggregate(
+                total=Sum("views")
+            )["total"]
+            or 0,
             "last_login": self.last_login,
             "is_user": user == self,
         }
@@ -71,14 +77,18 @@ class Novel(models.Model):
                 self.novel_image.url if self.novel_image else "/media/placeholder.png"
             ),
             "comments": self.novel_comments.count(),
-            "total_comments": Comment.objects.filter(Q(novel=self) | Q(chapter__novel=self)).count(),
+            "total_comments": Comment.objects.filter(
+                Q(novel=self) | Q(chapter__novel=self)
+            ).count(),
             "views": self.views,
-            "latest_chapter": self.chapters.aggregate(latest=Max("num"))["latest"],
+            "latest_chapter": self.chapters.visible().aggregate(latest=Max("num"))[
+                "latest"
+            ],
             "tags": [tag.name for tag in self.tags.all()],
             "genres": [genre.name for genre in self.genres.all()],
             "average_rating": self._average_rating(),
             "status": self.status,
-            "num": self.chapters.count(),
+            "num": self.chapters.visible().count(),
             "date": self.date,
             "author": self.user.username if self.user else "Unknown",
             "is_author": self.user == user,
@@ -86,12 +96,20 @@ class Novel(models.Model):
 
     def _average_rating(self):
         average = self.novel_ratings.aggregate(average=Avg("average_rating"))["average"]
-        return round(average or 5, 1)
+        return round(average, 1) if average is not None else None
 
     def display_chapters(self):
         return self.chapters.count()
 
     display_chapters.short_description = "Chapter Count"
+
+
+class ChapterQuerySet(models.QuerySet):
+    def visible(self):
+        """Chapters readers may see: not a draft, and not scheduled for later."""
+        return self.filter(is_draft=False).filter(
+            Q(publish_at__isnull=True) | Q(publish_at__lte=timezone.now())
+        )
 
 
 class Chapter(models.Model):
@@ -101,6 +119,24 @@ class Chapter(models.Model):
     content = models.TextField()
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="chapters")
     views = models.IntegerField(default=0)
+    is_draft = models.BooleanField(default=False)
+    publish_at = models.DateTimeField(null=True, blank=True)
+    notified = models.BooleanField(default=True)
+
+    objects = ChapterQuerySet.as_manager()
+
+    def is_visible(self):
+        return not self.is_draft and (
+            self.publish_at is None or self.publish_at <= timezone.now()
+        )
+
+    def status(self):
+        """'draft', 'scheduled' or '' (published)."""
+        if self.is_draft:
+            return "draft"
+        if self.publish_at and self.publish_at > timezone.now():
+            return "scheduled"
+        return ""
 
     def display_novel(self):
         return f"{self.novel.title} - {self.novel.id}"
@@ -125,12 +161,26 @@ class Chapter(models.Model):
             "date": self.date,
             "views": self.views,
             "comments": self.chapter_comments.count(),
+            "status": self.status(),
+            "publish_at": self.publish_at,
         }
 
     def view(self):
-        siblings: Chapter = Chapter.objects.filter(novel_id=self.novel_id)
-        previous = (siblings.filter(num__lt=self.num).order_by("-num").values_list("id", flat=True).first())
-        next = (siblings.filter(num__gt=self.num).order_by("num").values_list("id", flat=True).first())
+ 
+   
+        siblings = Chapter.objects.visible().filter(novel_id=self.novel_id)
+        previous = (
+            siblings.filter(num__lt=self.num)
+            .order_by("-num")
+            .values_list("id", flat=True)
+            .first()
+        )
+        next = (
+            siblings.filter(num__gt=self.num)
+            .order_by("num")
+            .values_list("id", flat=True)
+            .first()
+        )
 
         return {
             "id": self.id,
@@ -142,7 +192,8 @@ class Chapter(models.Model):
             "views": self.views,
             "previous": previous,
             "next": next,
-            }
+            "comments": self.chapter_comments.count(),
+        }
 
 
 class Comment(models.Model):
@@ -248,7 +299,47 @@ class Bookmark(models.Model):
         User, on_delete=models.CASCADE, related_name="chapter_bookmarks"
     )
     novel = models.ForeignKey(Novel, on_delete=models.CASCADE, null=True, blank=True)
-    chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, null=True, blank=True)
+    chapter = models.ForeignKey(
+        Chapter, on_delete=models.CASCADE, null=True, blank=True
+    )
 
     def __str__(self):
         return f"{self.user} - {self.novel or self.chapter}"
+
+
+class Follow(models.Model):
+    """``user`` follows ``author`` and is told about their new chapters."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="following")
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name="followers")
+    date = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "author"], name="unique_follow"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} follows {self.author}"
+
+
+class Notification(models.Model):
+    """A new chapter for someone who follows the author or bookmarked the novel."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="notifications"
+    )
+    novel = models.ForeignKey(Novel, on_delete=models.CASCADE, related_name="+")
+    chapter = models.ForeignKey(Chapter, on_delete=models.CASCADE, related_name="+")
+    date = models.DateTimeField(auto_now_add=True)
+    read = models.BooleanField(default=False)
+    emailed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        indexes = [
+            models.Index(fields=["user", "read"], name="novel_notif_user_read_idx")
+        ]
+
+    def __str__(self):
+        return f"{self.user}: {self.chapter}"

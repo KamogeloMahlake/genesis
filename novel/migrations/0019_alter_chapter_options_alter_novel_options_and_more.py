@@ -5,32 +5,41 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('novel', '0018_bookmark'),
+        ("novel", "0018_bookmark"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='chapter',
-            options={'ordering': ['num']},
+            name="chapter",
+            options={"ordering": ["num"]},
         ),
         migrations.AlterModelOptions(
-            name='novel',
-            options={'ordering': ['title']},
+            name="novel",
+            options={"ordering": ["title"]},
         ),
         migrations.RemoveField(
-            model_name='user',
-            name='bookmarks',
+            model_name="user",
+            name="bookmarks",
         ),
         migrations.AlterField(
-            model_name='bookmark',
-            name='chapter',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='novel.chapter'),
+            model_name="bookmark",
+            name="chapter",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="novel.chapter",
+            ),
         ),
         migrations.AlterField(
-            model_name='bookmark',
-            name='novel',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='novel.novel'),
+            model_name="bookmark",
+            name="novel",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="novel.novel",
+            ),
         ),
     ]

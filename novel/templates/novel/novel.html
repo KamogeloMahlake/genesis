@@ -1,9 +1,19 @@
 {% extends "novel/layout.html" %}
 {% load static %}
 {% load math_extras %}
+{% load safe_html %}
 
 {% block title %}
 {{novel.title}}
+{% endblock %}
+
+{% block meta %}
+<meta name="description" content="{{ novel.description|default:''|striptags|truncatechars:160 }}">
+<meta property="og:type" content="book">
+<meta property="og:title" content="{{ novel.title }}">
+<meta property="og:description" content="{{ novel.description|default:''|striptags|truncatechars:200 }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ novel.image }}">
+<meta name="twitter:card" content="summary_large_image">
 {% endblock %}
 
 {% block script %}
@@ -61,12 +71,18 @@
   <div class="tag-list">
     {% for genre in novel.genres %}<span>{{genre}}</span>{% endfor %}
   </div>
-  <button class="btn btn-soft w-100 mb-2" data-bs-toggle="collapse" data-bs-target="#ratings" aria-expanded="false" aria-controls="ratings">Ratings</button>
+  {% if similar %}
+  <div class="section-head"><h2>More like this</h2></div>
+  <div class="rail">
+    {% for novel in similar %}{% include "novel/_novel_card.html" %}{% endfor %}
+  </div>
+  {% endif %}
+  <button class="btn btn-soft w-100 mb-2 mt-3" data-bs-toggle="collapse" data-bs-target="#ratings" aria-expanded="false" aria-controls="ratings">Ratings</button>
   <div id="ratings" class="collapse"></div>
 </div>
 
 <div id="details" class="tabcontent">
-  <div class="desc-text">{{novel.description | safe}}</div>
+  <div class="desc-text">{{ novel.description|clean_html }}</div>
   <button id="show" class="btn btn-sm btn-soft mt-2">Show more</button>
 </div>
 
@@ -75,7 +91,7 @@
     {% for chapter in chapters %}
     <a href="{% url 'chapter' id=chapter.id %}">
       <h5>{{chapter.title}}</h5>
-      <small>{{chapter.date}}</small>
+      <small>{% if chapter.status == 'draft' %}<span class="badge-status">Draft</span>{% elif chapter.status == 'scheduled' %}<span class="badge-status">Scheduled</span>{% else %}{{chapter.date}}{% endif %}</small>
     </a>
     {% endfor %}
   </div>

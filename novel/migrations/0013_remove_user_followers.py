@@ -4,7 +4,6 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0012_alter_message_parent_message_alter_message_recipient"),
     ]

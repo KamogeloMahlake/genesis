@@ -1,0 +1,11 @@
+{% extends "novel/layout.html" %}
+
+{% block title %}Genesis | Offline{% endblock %}
+
+{% block body %}
+<div class="empty">
+  <h1>You're offline</h1>
+  <p class="mb-3">This page isn't saved on your device. Chapters you've already opened still work.</p>
+  <button class="btn btn-primary" type="button" onclick="location.reload()">Try again</button>
+</div>
+{% endblock %}

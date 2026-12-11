@@ -8,43 +8,20 @@ section that reads novels and chapters from a PostgreSQL database and
 generates EPUB files for each novel.
 """
 
-from ebooklib import epub
-from bs4 import BeautifulSoup
+import html
 import os
 
-os.makedirs("ebooks", exist_ok=True)
+from ebooklib import epub
+
+from novel.helpers import html_to_text, safe_filename, text_to_html  # one shared copy
 
 
-def text_to_html(text):
-    """
-    Convert plain text (lines separated by newlines) into HTML paragraphs.
-
-    Args:
-        text (str): Plain text with newline characters.
-
-    Returns:
-        str: HTML string with each non-empty line wrapped in <p> tags.
-    """
-    array = text.split("\n")
-    html = [f"<p>{s}</p>" for s in array]
-    return "".join(html)
-
-
-def html_to_text(html):
-    """
-    Extract plain text from HTML content.
-
-    Args:
-        html (str): HTML string.
-
-    Returns:
-        str: Plain text with paragraphs separated by newline characters.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    return soup.get_text(separator="\n")
-
-
-def create_epub(title, chapters, novel_image=None, description=None):
+def create_epub(
+    title: str,
+    chapters: list[tuple[str, str]],
+    novel_image: str | None = None,
+    description: str | None = None,
+):
     """
     Create an EPUB file from a title and an iterable of chapters.
 
@@ -56,6 +33,7 @@ def create_epub(title, chapters, novel_image=None, description=None):
     Side effects:
         Writes an EPUB file named '{title}.epub' to the current working directory.
     """
+    os.makedirs("ebooks", exist_ok=True)
     book = epub.EpubBook()
     book.set_title(title)
     book.set_language("en")
@@ -63,7 +41,7 @@ def create_epub(title, chapters, novel_image=None, description=None):
         des = epub.EpubHtml(
             title="Description", file_name="description.xhtml", lang="en"
         )
-        des.content = f"<h1>Description</h1><p>{description}</p>"
+        des.content = f"<h1>Description</h1>{description}"
         book.add_item(des)
         book.toc.append(epub.Link("description.xhtml", "Description", "description"))
         book.spine.append(des)
@@ -81,7 +59,7 @@ def create_epub(title, chapters, novel_image=None, description=None):
         chapter = epub.EpubHtml(
             title=chapter_title, file_name=f"chap_{i + 1}.xhtml", lang="en"
         )
-        chapter.content = f"<h1>{chapter_title}</h1><p>{chapter_content}</p>"
+        chapter.content = f"<h1>{html.escape(chapter_title)}</h1>{chapter_content}"
         book.add_item(chapter)
         book.toc.append(
             epub.Link(f"chap_{i + 1}.xhtml", chapter_title, f"chap_{i + 1}")
@@ -90,8 +68,9 @@ def create_epub(title, chapters, novel_image=None, description=None):
 
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
-    epub.write_epub(f"./ebooks/{title}.epub", book, {})
-    print(f"Created EPUB: {title}.epub")
+    filename = safe_filename(title, "epub")
+    epub.write_epub(f"./ebooks/{filename}", book, {})
+    print(f"Created EPUB: {filename}")
 
 
 def main():
@@ -99,18 +78,15 @@ def main():
     Main script to export novels and chapters from a PostgreSQL database
     into individual EPUB files.
     """
-    from dotenv import load_dotenv
     import psycopg2
-    import os
-
-    load_dotenv()
+    from decouple import config
 
     psql = psycopg2.connect(
-        host=os.getenv("DB_HOST"),
-        database=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        port=os.getenv("DB_PORT"),
+        host=config("DB_HOST", default="localhost"),
+        database=config("DB_NAME"),
+        user=config("DB_USER"),
+        password=config("DB_PASSWORD"),
+        port=config("DB_PORT", default="5432"),
     )
     cursor = psql.cursor()
 

@@ -4,7 +4,6 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("novel", "0014_novel_views_alter_chapter_views"),
     ]

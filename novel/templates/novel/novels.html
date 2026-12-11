@@ -5,15 +5,29 @@
 {% block body %}
 <div class="section-head"><h1>Novels</h1></div>
 <div class="chips" aria-label="Sort novels">
-  <a class="chip {% if order == '-id' %}on{% endif %}" href="{% url 'novels' order='-id' page_nr=1 %}">Newest</a>
-  <a class="chip {% if order == '-views' %}on{% endif %}" href="{% url 'novels' order='-views' page_nr=1 %}">Most read</a>
+  <a class="chip {% if order == '-id' %}on{% endif %}" href="{% url 'novels' order='-id' page_nr=1 %}?{{ filter_qs }}">Newest</a>
+  <a class="chip {% if order == '-updated' %}on{% endif %}" href="{% url 'novels' order='-updated' page_nr=1 %}?{{ filter_qs }}">Recently updated</a>
+  <a class="chip {% if order == '-views' %}on{% endif %}" href="{% url 'novels' order='-views' page_nr=1 %}?{{ filter_qs }}">Most read</a>
+  <a class="chip {% if order == '-avg_rating' %}on{% endif %}" href="{% url 'novels' order='-avg_rating' page_nr=1 %}?{{ filter_qs }}">Top rated</a>
+  <a class="chip {% if order == 'title' %}on{% endif %}" href="{% url 'novels' order='title' page_nr=1 %}?{{ filter_qs }}">A–Z</a>
 </div>
+<div class="chips" aria-label="Filter by status">
+  <a class="chip {% if not status %}on{% endif %}" href="{% url 'novels' order=order page_nr=1 %}{% if genre_id %}?genre={{ genre_id }}{% endif %}">Any status</a>
+  <a class="chip {% if status == 'ongoing' %}on{% endif %}" href="{% url 'novels' order=order page_nr=1 %}?status=ongoing{% if genre_id %}&amp;genre={{ genre_id }}{% endif %}">Ongoing</a>
+  <a class="chip {% if status == 'completed' %}on{% endif %}" href="{% url 'novels' order=order page_nr=1 %}?status=completed{% if genre_id %}&amp;genre={{ genre_id }}{% endif %}">Completed</a>
+</div>
+{% if genres %}
+<div class="chips" aria-label="Filter by genre">
+  <a class="chip {% if not genre_id %}on{% endif %}" href="{% url 'novels' order=order page_nr=1 %}{% if status %}?status={{ status }}{% endif %}">All genres</a>
+  {% for g in genres %}<a class="chip {% if g.id == genre_id %}on{% endif %}" href="{% url 'novels' order=order page_nr=1 %}?genre={{ g.id }}{% if status %}&amp;status={{ status }}{% endif %}">{{ g.name }}</a>{% endfor %}
+</div>
+{% endif %}
 <div class="shelf">
-  {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels yet.</p>{% endfor %}
+  {% for novel in novels %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty" style="grid-column: 1 / -1">No novels match these filters.</p>{% endfor %}
 </div>
 <nav class="pager" aria-label="Pages">
-  <a href="{% url 'novels' order=order page_nr=1 %}">First</a>
-  {% for i in num %}<a href="{% url 'novels' order=order page_nr=i %}" {% if current == i %}class="on" aria-current="page"{% endif %}>{{ i }}</a>{% endfor %}
-  <a href="{% url 'novels' order=order page_nr=last %}">Last</a>
+  <a href="{% url 'novels' order=order page_nr=1 %}?{{ filter_qs }}">First</a>
+  {% for i in num %}<a href="{% url 'novels' order=order page_nr=i %}?{{ filter_qs }}" {% if current == i %}class="on" aria-current="page"{% endif %}>{{ i }}</a>{% endfor %}
+  <a href="{% url 'novels' order=order page_nr=last %}?{{ filter_qs }}">Last</a>
 </nav>
 {% endblock %}

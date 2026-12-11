@@ -1,0 +1,34 @@
+{% extends "novel/layout.html" %}
+{% load thumbs %}
+
+{% block title %}Genesis | Reading history{% endblock %}
+
+{% block body %}
+<div class="section-head">
+  <h1>Reading history</h1>
+  {% if entries %}
+  <form method="post" action="{% url 'clear_history' %}" onsubmit="return confirm('Clear your reading history?');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-soft">Clear</button>
+  </form>
+  {% endif %}
+</div>
+<div class="rows">
+  {% for entry in entries %}
+  <a class="row-card" href="{% url 'chapter' id=entry.chapter_id %}">
+    <img class="row-card__cover" loading="lazy" alt="" src="{% if entry.novel.novel_image %}{{ entry.novel.novel_image|thumb:96 }}{% else %}/media/placeholder.png{% endif %}" />
+    <div class="row-card__body">
+      <div class="row-card__title">{{ entry.novel.title }}</div>
+      <div class="row-card__sub">Stopped at {{ entry.chapter.title }}</div>
+    </div>
+    <i class="fa fa-chevron-right text-secondary" aria-hidden="true"></i>
+  </a>
+  {% empty %}
+  <div class="empty">
+    <h3>Nothing here yet</h3>
+    <p class="mb-3">Novels you start reading will appear here.</p>
+    <a class="btn btn-primary" href="{% url 'novels' order='-id' page_nr=1 %}">Find a novel</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

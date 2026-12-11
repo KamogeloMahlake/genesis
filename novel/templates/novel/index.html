@@ -1,10 +1,28 @@
 {% extends "novel/layout.html" %}
+{% load thumbs %}
 
 {% block title %}Genesis | Home{% endblock %}
 
 {% block body %}
 <div class="home-grid">
   <div>
+    {% if continue_reading %}
+    <div class="section-head"><h2>Continue reading</h2></div>
+    <div class="rail rail--resume">
+      {% for item in continue_reading %}
+      <a class="resume" href="{% url 'chapter' id=item.chapter.id %}">
+        <img class="resume__cover" loading="lazy" alt="" src="{% if item.novel.novel_image %}{{ item.novel.novel_image|thumb:96 }}{% else %}/media/placeholder.png{% endif %}" />
+        <div class="resume__body">
+          <div class="resume__title">{{ item.novel.title }}</div>
+          <div class="resume__sub">{{ item.chapter.title }}</div>
+          <div class="resume__bar" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ item.percent }}"><span style="width: {{ item.percent }}%"></span></div>
+          <div class="resume__hint">{% if item.caught_up %}Caught up{% else %}{{ item.percent }}% read{% endif %}</div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="section-head"><h2>Popular now</h2><a href="{% url 'novels' order='-views' page_nr=1 %}">See all</a></div>
     <div class="rail">
       {% for novel in popular %}{% include "novel/_novel_card.html" %}{% empty %}<p class="empty">No novels yet.</p>{% endfor %}
@@ -21,7 +39,7 @@
     <div class="rows">
       {% for chapter in recent_chapters|slice:":20" %}
       <a class="row-card" href="{% url 'chapter' id=chapter.id %}">
-        <img class="row-card__cover" loading="lazy" alt="" src="{% if chapter.novel.novel_image %}{{ chapter.novel.novel_image.url }}{% else %}/media/placeholder.png{% endif %}" />
+        <img class="row-card__cover" loading="lazy" alt="" src="{% if chapter.novel.novel_image %}{{ chapter.novel.novel_image|thumb:96 }}{% else %}/media/placeholder.png{% endif %}" />
         <div class="row-card__body">
           <div class="row-card__title">{{ chapter.novel.title }}</div>
           <div class="row-card__sub">{{ chapter.title }}</div>

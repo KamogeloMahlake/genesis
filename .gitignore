@@ -1,10 +1,10 @@
 .env
 novels_databases/
 media/
-__pycache__
+__pycache__/
+*.pyc
 db.sqlite3
-genesis/__pycache__
-novel/migrations/__pycache__
-env
-.venv
-ebooks
+staticfiles/
+env/
+.venv/
+ebooks/

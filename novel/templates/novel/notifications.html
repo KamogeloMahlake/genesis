@@ -1,0 +1,33 @@
+{% extends "novel/layout.html" %}
+{% load thumbs %}
+
+{% block title %}Genesis | Notifications{% endblock %}
+
+{% block body %}
+<div class="section-head">
+  <h1>Notifications</h1>
+  {% if items %}
+  <form method="post" action="{% url 'clear_notifications' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-soft">Clear all</button>
+  </form>
+  {% endif %}
+</div>
+<div class="rows">
+  {% for n in items %}
+  <a class="row-card {% if n.id in new_ids %}is-new{% endif %}" href="{% url 'chapter' id=n.chapter_id %}">
+    <img class="row-card__cover" loading="lazy" alt="" src="{% if n.novel.novel_image %}{{ n.novel.novel_image|thumb:96 }}{% else %}/media/placeholder.png{% endif %}" />
+    <div class="row-card__body">
+      <div class="row-card__title">{{ n.novel.title }}</div>
+      <div class="row-card__sub">{{ n.chapter.title }} &middot; {{ n.date|timesince }} ago</div>
+    </div>
+    {% if n.id in new_ids %}<span class="pill">New</span>{% endif %}
+  </a>
+  {% empty %}
+  <div class="empty">
+    <h3>You're all caught up</h3>
+    <p>Follow an author or bookmark a novel and new chapters will show up here.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

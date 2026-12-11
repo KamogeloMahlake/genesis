@@ -1,36 +1,36 @@
 {% extends "novel/layout.html" %}
 
 {% load static %}
+{% load safe_html %}
 {% block title %}
   {{chapter.title}}
 {% endblock %}
 
 
+{% block bodyclass %}is-reader{% endblock %}
+
 {% block body %}
+{% if not preview %}
 <script>
-  document.addEventListener("DOMContentLoaded", async () => {
-    let response = await csrfFetch("{% url 'last_read' novel_id=chapter.novel_id chapter_id=chapter.id %}", { method: "POST" });
-    let data = await response.json();
-    console.log(data);
+  document.addEventListener("DOMContentLoaded", () => {
+    csrfFetch("{% url 'last_read' novel_id=chapter.novel_id chapter_id=chapter.id %}", { method: "POST" }).catch(() => {});
   })
 </script>
+{% endif %}
+{{ reader_defaults|json_script:"reader-defaults" }}
 
 <nav class="crumbs" aria-label="Breadcrumb">
   <a href="{% url 'index' %}">Home</a><span aria-hidden="true">/</span><a href="{% url 'novel' id=chapter.novel_id %}">{{chapter.novel_name}}</a>
 </nav>
 
+{% if preview %}<div class="preview-banner" role="status">Preview: readers cannot see this chapter yet ({% if chapter.status == 'draft' %}draft{% else %}scheduled{% endif %}).</div>{% endif %}
 <div class="reader-head" id="index">
   <h1>{{chapter.title}}</h1>
   <a href="{% url 'novel' id=chapter.novel_id %}">{{chapter.novel_name}}</a>
 </div>
 
-<div class="chapter-nav">
-  {% if chapter.previous %}<a class="btn btn-soft" id="prev-chapter" href="{% url 'chapter' id=chapter.previous%}"><i class="fa fa-chevron-left" aria-hidden="true"></i> Previous</a>{% endif %}
-  <a class="btn btn-soft" href="{% url 'chapters' id=chapter.novel_id page_nr=1%}">Chapters</a>
-  {% if chapter.next %}<a class="btn btn-primary" id="next-chapter" href="{% url 'chapter' id=chapter.next%}">Next <i class="fa fa-chevron-right" aria-hidden="true"></i></a>{% endif %}
-</div>
 
-<div id="reader-bar" class="reader-bar" hidden>
+<div id="reader-bar" class="reader-bar" hidden{% if user.is_authenticated %} data-sync-url="{% url 'reader_settings' %}"{% endif %}>
   <span>Reading settings</span>
   <button type="button" class="btn btn-sm btn-soft" data-reader="smaller" aria-label="Smaller text">A&minus;</button>
   <button type="button" class="btn btn-sm btn-soft" data-reader="larger" aria-label="Larger text">A+</button>
@@ -55,18 +55,23 @@
       <option value="night">Night</option>
     </select>
   </label>
+  <label class="reader-check"><input type="checkbox" data-reader="autoNext"> Load next chapter automatically</label>
+  <button type="button" class="btn btn-sm btn-soft" data-reader="speak" hidden aria-pressed="false">Read aloud</button>
   <button type="button" class="btn btn-sm btn-link" data-reader="reset">Reset</button>
 </div>
-<div id="content">{{chapter.content | safe }}</div>
-<div class="chapter-nav">
-  {% if chapter.previous %}<a class="btn btn-soft" href="{% url 'chapter' id=chapter.previous%}"><i class="fa fa-chevron-left" aria-hidden="true"></i> Previous</a>{% endif %}
-  <a class="btn btn-soft" href="{% url 'chapters' id=chapter.novel_id page_nr=1%}">Chapters</a>
-  {% if chapter.next %}<a class="btn btn-primary" href="{% url 'chapter' id=chapter.next%}">Next <i class="fa fa-chevron-right" aria-hidden="true"></i></a>{% endif %}
-</div>
+<div id="content" data-novel="{{ chapter.novel_id }}" data-chapter="{{ chapter.id }}">{{ chapter.content|clean_html }}</div>
 <p class="reader-foot">
   <span><i class="fa fa-eye" aria-hidden="true"></i> {{chapter.views}}</span>
   <span><i class="fa fa-comments" aria-hidden="true"></i> {{chapter.comments}}</span>
 </p>
+
+<div class="reader-dock" id="reader-dock">
+  {% if chapter.previous %}<a id="prev-chapter" href="{% url 'chapter' id=chapter.previous %}"><i class="fa fa-chevron-left" aria-hidden="true"></i><span>Prev</span></a>{% else %}<span class="is-disabled"><i class="fa fa-chevron-left" aria-hidden="true"></i><span>Prev</span></span>{% endif %}
+  <a href="{% url 'chapters' id=chapter.novel_id page_nr=1 %}"><i class="fa fa-list" aria-hidden="true"></i><span>Chapters</span></a>
+  <button type="button" data-reader="toggle" aria-expanded="false" aria-controls="reader-bar" hidden><i class="fa fa-font" aria-hidden="true"></i><span>Aa</span></button>
+  {% if chapter.next %}<a id="next-chapter" class="is-primary" href="{% url 'chapter' id=chapter.next %}"><i class="fa fa-chevron-right" aria-hidden="true"></i><span>Next</span></a>{% else %}<span class="is-disabled"><i class="fa fa-chevron-right" aria-hidden="true"></i><span>Next</span></span>{% endif %}
+</div>
+<div class="read-progress" id="read-progress" aria-hidden="true"></div>
 
 <input hidden id="page" name="chapter" value="{{chapter.id}}" />
 
