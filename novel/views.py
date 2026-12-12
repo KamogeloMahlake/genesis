@@ -1,7 +1,9 @@
 import json
+import logging
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
@@ -58,6 +60,7 @@ NOVEL_ORDERINGS = {
     "-updated",
 }
 
+logger = logging.getLogger("genesis.moderation")
 
 def _json_body(request):
     """The request's JSON object, or None if it is missing or not an object."""
@@ -233,14 +236,27 @@ def _similar_novels(novel):
     return similar
 
 
-def _is_owner(novel, user):
-    return bool(novel.user_id) and novel.user_id == user.id
+def _can_manage(novel, user):
+    if not user.is_authenticated:
+        return False
+    return user.is_superuser or (bool(novel.user_id) and novel.user_id == user.id)
+
+
+def _audit(request, obj, owner_id, flag, message):
+    """Leave a trace when a superuser changes someone else's content."""
+    user = request.user
+    if not user.is_superuser or owner_id == user.id:
+        return
+    logger.info("superuser %s: %s %s #%s", user.username, message, type(obj).__name__, obj.pk)
+    LogEntry.objects.log_actions(
+            user.pk, type(obj).objects.filter(pk=obj.pk), flag, message, single_object=True
+            )
 
 
 def _chapters_for(novel, user):
     """Readers see published chapters; the author also sees drafts and scheduled ones."""
     chapters = novel.chapters.all()
-    return chapters if _is_owner(novel, user) else chapters.visible()
+    return chapters if _can_manage(novel, user) else chapters.visible()
 
 
 # ----------------------------------------------------------- novel creation
@@ -267,7 +283,7 @@ def create_novel(request):
 @login_required
 def edit_novel(request, id):
     novel = get_object_or_404(Novel, pk=id)
-    if novel.user != request.user:
+    if not _can_manage(novel, request.user):
         raise PermissionDenied
 
     if request.method == "POST":
@@ -279,6 +295,7 @@ def edit_novel(request, id):
                 novel.novel_image = form.cleaned_data["novel_image"]
             novel.save()
             novel.genres.set(form.cleaned_data["genres"])
+            _audit(request, novel, novel.user_id, change, CHANGE, "Edit novel on the main site")
             cache.delete("home")
             return HttpResponseRedirect(reverse("novel", kwargs={"id": id}))
         return render(
@@ -301,7 +318,7 @@ def edit_novel(request, id):
 @login_required
 def create_chapter(request, id):
     novel = get_object_or_404(Novel, pk=id)
-    if novel.user != request.user:
+    if not _can_manage(novel, request.user):
         raise PermissionDenied
 
     if request.method == "POST":
@@ -322,6 +339,7 @@ def create_chapter(request, id):
                     notified=False,  # notify_if_due sends it once the chapter is readable
                 )
                 notify_if_due(chapter)
+                _audit(request, chapter, novel.user_id, ADDITION, "Added chapter on the main site")
                 cache.delete("home")
                 return HttpResponseRedirect(
                     reverse("chapter", kwargs={"id": chapter.id})
@@ -338,7 +356,7 @@ def create_chapter(request, id):
 @login_required
 def edit_chapter(request, id):
     chapter = get_object_or_404(Chapter.objects.select_related("novel"), pk=id)
-    if chapter.novel.user != request.user:
+    if not _can_manage(chapter.novel, request.user):
         raise PermissionDenied
 
     context = {"edit": True, "id": chapter.id}
@@ -359,7 +377,8 @@ def edit_chapter(request, id):
                 chapter.is_draft = form.cleaned_data["is_draft"]
                 chapter.publish_at = form.cleaned_data["publish_at"]
                 chapter.save()
-                notify_if_due(chapter)  # fires only if this edit just made it readable
+                notify_if_due(chapter)
+                _audit(request, chapter, chapter.novel.user_id, CHANGE, "Edited chapter on the main site")# fires only if this edit just made it readable
                 cache.delete("home")
                 return HttpResponseRedirect(
                     reverse("chapter", kwargs={"id": chapter.id})
@@ -387,20 +406,25 @@ def edit_chapter(request, id):
 def delete(request, view, id):
     if view == "novel":
         target = get_object_or_404(Novel, pk=id)
-        owner = target.user
+        novel = target
     elif view == "chapter":
         target = get_object_or_404(Chapter.objects.select_related("novel"), pk=id)
-        owner = target.novel.user
+        novel = target.novel
     else:
         raise Http404
-    if request.user != owner:
+    if not _can_manage(novel, request.user):
         raise PermissionDenied
+    owner = novel.user
 
     novel_id = target.novel_id if view == "chapter" else None
+    _audit(request, target, novel.user_id, DELETION, f"Deleted {view} on the main site")
     target.delete()
     cache.delete("home")
+    cache.delete(f"similar:{novel.pk}")
 
     if view == "novel":
+        if owner is None:
+            return HttpResponseRedirect(reverse(("index")))
         return HttpResponseRedirect(
             reverse("profile", kwargs={"username": owner.username})
         )
@@ -709,6 +733,7 @@ def chapters_view(request, id, page_nr):
             "id": id,
             "name": novel.title,
             "is_author": novel.user == request.user,
+            "can_manage": _can_manage(novel, request.user)
         },
     )
 
@@ -746,7 +771,8 @@ def chapter(request, id):
     chap = get_object_or_404(Chapter.objects.select_related("novel"), pk=id)
 
     visible = chap.is_visible()
-    if not visible and not _is_owner(chap.novel, request.user):
+    can_manage = _can_manage(chap.novel, request.user)
+    if not visible and not can_manage:
         raise Http404 
 
     if visible:  
@@ -764,6 +790,8 @@ def chapter(request, id):
             "chapter": chap.view(),
             "reader_defaults": reader_defaults,
             "preview": not visible,
+            "can_manage": can_manage,
+            "is_moderator": can_manage and chap.novel.user_id != request.user.id
         },
     )
 

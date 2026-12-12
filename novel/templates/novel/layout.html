@@ -75,6 +75,7 @@
               <li><a class="dropdown-item" href="{% url 'history' %}">Reading history</a></li>
               <li><a class="dropdown-item" href="{% url 'notifications' %}">Notifications</a></li>
               <li><a class="dropdown-item" href="{% url 'dashboard' %}">Author dashboard</a></li>
+              {% if user.is_superuser %}<li><a class="dropdown-item" href="{% url 'admin:index' %}">Admin site</a></li>{% endif %}
               <li><a class="dropdown-item" href="{% url 'create_novel' %}">Create novel</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item" href="{% url 'logout' %}">Log out</a></li>

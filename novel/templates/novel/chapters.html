@@ -9,10 +9,16 @@
 <div class="section-head"><h1>Chapters</h1></div>
 <div class="chapter-list">
   {% for chapter in chapters %}
-    {% if is_author %}
+    {% if can_manage %}
     <div class="item">
       <a href="{% url 'chapter' id=chapter.id %}" style="border:0;padding:0;background:none">{{ chapter.title }}{% if chapter.status == 'draft' %} <span class="badge-status">Draft</span>{% elif chapter.status == 'scheduled' %} <span class="badge-status">Scheduled {{ chapter.publish_at|date:"M j, H:i" }} UTC</span>{% endif %}</a>
-      <a href="{% url 'edit_chapter' id=chapter.id %}" class="btn btn-sm btn-soft" style="min-height:36px">Edit</a>
+      <span class="d-flex gap-1">
+        <a href="{% url 'edit_chapter' id=chapter.id%}" class="btn btn-sm btn-soft" style=min-height: 36px>Edit</a>
+        <form method="post" action="{% url 'delete' view='chapter' id=chapter.id %}" onsubmit="return confirm('Delete this chapter?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger" style="min-height: 36px">Delete</button>
+        </form>
+      </span>
     </div>
     {% else %}
     <a href="{% url 'chapter' id=chapter.id %}">

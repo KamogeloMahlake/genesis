@@ -23,6 +23,19 @@
   <a href="{% url 'index' %}">Home</a><span aria-hidden="true">/</span><a href="{% url 'novel' id=chapter.novel_id %}">{{chapter.novel_name}}</a>
 </nav>
 
+
+{% if can_manage %}
+  <div class="owner-bar">
+    {% if is_moderator %}<span class="badge-status">Admin tools</span>{% endif %}
+    <a href="{% url 'edit_chapter' id=chapter.id %}" class="btn btn-sm btn-soft">Edit chapter</a>
+    <a href="{% url 'edit_novel' id=chapter.novel_id %}" class="btn btn-sm btn-soft">Edit novel</a>
+    <form method="post" action="{% url 'delete' view='chapter' id=chapter.id %}" onsubmit="return confirm('Delete this chapter?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-danger">Delete chapter</button>
+    </form>
+  </div>
+{% endif %}
+
 {% if preview %}<div class="preview-banner" role="status">Preview: readers cannot see this chapter yet ({% if chapter.status == 'draft' %}draft{% else %}scheduled{% endif %}).</div>{% endif %}
 <div class="reader-head" id="index">
   <h1>{{chapter.title}}</h1>

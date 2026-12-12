@@ -418,3 +418,16 @@ html[data-theme="light"] .card-novel__frame, html[data-theme="light"] .row-card_
 @media (prefers-reduced-motion: reduce) {
   .card-novel__frame, .row-card__cover, .resume__cover { animation: none; }
 }
+
+.owner-bar {
+  align-items: center;
+}
+.owner-bar .badge-status {
+  background: #3a2a05;
+  color:#f0b341;
+  
+}
+html[data-theme="light"] .owner-bar .badge-status {
+  background: #fff3d6; 
+  color: #8a5a00;
+}

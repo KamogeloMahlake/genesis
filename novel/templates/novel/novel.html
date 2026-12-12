@@ -20,8 +20,9 @@
 {% endblock %}
 
 {% block body %}
-{% if novel.is_author %}
+{% if novel.can_manage %}
 <div class="owner-bar">
+  {% if not novel.is_author %}<span class="badge-status">Admin tools</span>{% endif %}
   <a href="{% url 'edit_novel' id=novel.id%}" class="btn btn-sm btn-soft">Edit novel</a>
   <a href="{% url 'create_chapter' id=novel.id %}" class="btn btn-sm btn-soft">Add chapter</a>
   <form method="post" action="{% url 'delete' view='novel' id=novel.id %}" onsubmit="return confirm('Delete this novel and all its chapters?');">

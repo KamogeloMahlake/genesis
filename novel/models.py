@@ -92,6 +92,7 @@ class Novel(models.Model):
             "date": self.date,
             "author": self.user.username if self.user else "Unknown",
             "is_author": self.user == user,
+            "can_manage": bool(user.is_authenticated and (user.is_superuser or self.user_id == user.id)),
         }
 
     def _average_rating(self):
